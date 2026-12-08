@@ -100,4 +100,5 @@ Follow the SDS five-layer client-server modular monolith. Do **not** introduce m
 - **Strict Restrictions:**
   - Do **not** add unnecessary dependencies, abstractions, or architectural complexity.
   - Do **not** make unapproved architectural or schema changes that diverge from [SRS.pdf](./docs/SRS.pdf), [SDS.pdf](./docs/SDS.pdf), and [implementation_plan.md](./docs/implementation_plan.md); stop and ask if a conflict arises.
+  - Clean up unused or dead code promptly whenever it is replaced or no longer needed.
   - Keep every change minimal, scoped to the current phase/task, and verified with `npm run check`.

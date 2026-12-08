@@ -1,7 +1,16 @@
 import express from 'express';
 import request from 'supertest';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
+
+const { mockCheckDbHealth } = vi.hoisted(() => ({
+  mockCheckDbHealth: vi.fn(),
+}));
+
+vi.mock('../../src/db/index.js', () => ({
+  checkDbHealth: mockCheckDbHealth,
+}));
+
 import { createApp } from '../../src/app.js';
 import { ERROR_CODES } from '../../src/constants/error-codes.js';
 import { errorMiddleware } from '../../src/middleware/error.middleware.js';
@@ -11,14 +20,53 @@ import { sendCreated, sendNoContent, sendSuccess } from '../../src/utils/api-res
 describe('Health and API conventions', () => {
   const app = createApp();
 
-  it('GET /api/v1/health returns 200 with standard success envelope', async () => {
+  beforeEach(() => {
+    mockCheckDbHealth.mockReset();
+  });
+
+  it('GET /api/v1/health returns 200 with DB and pgvector status when healthy', async () => {
+    mockCheckDbHealth.mockResolvedValue({ connected: true, pgvector: true });
+
     const res = await request(app).get('/api/v1/health');
 
     expect(res.status).toBe(200);
     expect(res.body.success).toBe(true);
     expect(res.body.data.status).toBe('ok');
+    expect(res.body.data.database).toBe('connected');
+    expect(res.body.data.pgvector).toBe(true);
     expect(typeof res.body.data.timestamp).toBe('string');
     expect(typeof res.body.data.uptime).toBe('number');
+  });
+
+  it('GET /api/v1/health returns 503 when pgvector extension is missing', async () => {
+    mockCheckDbHealth.mockResolvedValue({ connected: true, pgvector: false });
+
+    const res = await request(app).get('/api/v1/health');
+
+    expect(res.status).toBe(503);
+    expect(res.body).toEqual({
+      success: false,
+      error: {
+        code: ERROR_CODES.SERVICE_UNAVAILABLE,
+        message: 'Required PostgreSQL extension pgvector is not enabled.',
+      },
+    });
+  });
+
+  it('GET /api/v1/health returns 503 without leaking internal DB errors', async () => {
+    mockCheckDbHealth.mockRejectedValue(new Error('connection refused to secret host'));
+
+    const res = await request(app).get('/api/v1/health');
+
+    expect(res.status).toBe(503);
+    expect(res.body).toEqual({
+      success: false,
+      error: {
+        code: ERROR_CODES.SERVICE_UNAVAILABLE,
+        message: 'Database connection check failed.',
+      },
+    });
+    expect(JSON.stringify(res.body)).not.toContain('secret host');
   });
 
   it('returns 404 with standard error envelope for unmatched routes', async () => {
