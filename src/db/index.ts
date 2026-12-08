@@ -14,9 +14,18 @@ export type Database = typeof db;
 export type DbTransaction = Parameters<Parameters<Database['transaction']>[0]>[0];
 export type DbOrTx = Database | DbTransaction;
 
-/** Verifies connectivity to PostgreSQL. */
-export async function checkDbConnection(): Promise<void> {
-  await db.execute(sql`SELECT 1`);
+export interface DbHealthStatus {
+  connected: true;
+  pgvector: boolean;
+}
+
+/** Verifies PostgreSQL connectivity and pgvector extension availability. */
+export async function checkDbHealth(): Promise<DbHealthStatus> {
+  const result = await db.execute<{ pgvector: boolean }>(
+    sql`SELECT EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'vector') AS pgvector`,
+  );
+  const pgvector = Boolean(result.rows[0]?.pgvector);
+  return { connected: true, pgvector };
 }
 
 /** Closes the underlying PostgreSQL connection pool during shutdown. */

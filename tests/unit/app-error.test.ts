@@ -61,6 +61,7 @@ describe('parseEnv', () => {
       DATABASE_URL: 'postgresql://user:pass@localhost:5432/educonnect',
       CORS_ORIGIN: 'http://localhost:3000',
       LOG_LEVEL: 'info',
+      SUPABASE_STORAGE_BUCKET: 'educonnect-resources',
     });
   });
 
