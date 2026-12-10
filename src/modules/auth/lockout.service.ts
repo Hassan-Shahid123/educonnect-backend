@@ -85,20 +85,21 @@ export async function recordFailedLoginAttempt(
   executor: DbOrTx = db,
 ): Promise<FailedLoginAttemptResult | null> {
   const normalized = normalizeEmail(email);
-  const lockExpiry = new Date(now.getTime() + LOGIN_LOCKOUT_MINUTES * 60_000);
+  const nowIso = now.toISOString();
+  const lockExpiryIso = new Date(now.getTime() + LOGIN_LOCKOUT_MINUTES * 60_000).toISOString();
 
-  const nextCountExpr = sql<number>`CASE
-    WHEN ${appUser.lockedUntil} IS NOT NULL AND ${appUser.lockedUntil} <= ${now} THEN 1
+  const nextCountExpr = sql<number>`(CASE
+    WHEN ${appUser.lockedUntil} IS NOT NULL AND ${appUser.lockedUntil} <= ${nowIso}::timestamptz THEN 1
     ELSE ${appUser.failedLoginCount} + 1
-  END`;
+  END)::smallint`;
 
   const lockedUntilExpr = sql<Date | null>`CASE
     WHEN (
       CASE
-        WHEN ${appUser.lockedUntil} IS NOT NULL AND ${appUser.lockedUntil} <= ${now} THEN 1
+        WHEN ${appUser.lockedUntil} IS NOT NULL AND ${appUser.lockedUntil} <= ${nowIso}::timestamptz THEN 1
         ELSE ${appUser.failedLoginCount} + 1
       END
-    ) >= ${MAX_FAILED_LOGIN_ATTEMPTS} THEN ${lockExpiry}
+    ) >= ${MAX_FAILED_LOGIN_ATTEMPTS} THEN ${lockExpiryIso}::timestamptz
     ELSE NULL
   END`;
 

@@ -44,9 +44,9 @@ Tracks completion of the backend MVP defined in [implementation_plan.md](./imple
 
 ### Task 4 — Unit & Integration Tests, Clean Migration & Verification
 
-- [ ] Add unit tests for lockout service (`tests/unit/lockout.test.ts`) and auth/RBAC middleware (`tests/unit/auth-middleware.test.ts`)
-- [ ] Add Supertest integration tests (`tests/integration/auth.test.ts`) covering registration, generic login errors, 5-attempt lockout, suspended accounts, logout/30-min timeout, and `401`/`403` RBAC
-- [ ] Verify clean migrations, idempotent `npm run db:seed`, `npm run check`, and `npm run test:coverage` (>= 70%)
+- [x] Add unit tests for lockout service (`tests/unit/lockout.test.ts`) and auth/RBAC middleware (`tests/unit/auth-middleware.test.ts`)
+- [x] Add Supertest integration tests (`tests/integration/auth.test.ts`) covering registration, generic login errors, 5-attempt lockout, suspended accounts, logout/30-min timeout, and `401`/`403` RBAC
+- [x] Verify clean migrations, idempotent `npm run db:seed`, `npm run check`, and `npm run test:coverage` (>= 70%)
 
 ---
 
