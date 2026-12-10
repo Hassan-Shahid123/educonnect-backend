@@ -5,28 +5,7 @@ import { ERROR_CODES } from '../constants/error-codes.js';
 import { MESSAGES } from '../constants/messages.js';
 import { sendError } from '../utils/api-response.js';
 import { AppError, type ErrorDetail } from '../utils/app-error.js';
-
-function hasPgErrorCode(err: unknown): err is { code: string } {
-  return (
-    typeof err === 'object' &&
-    err !== null &&
-    'code' in err &&
-    typeof (err as { code: unknown }).code === 'string'
-  );
-}
-
-function getPgError(err: unknown): { code: string } | null {
-  if (hasPgErrorCode(err)) {
-    return err;
-  }
-  if (typeof err === 'object' && err !== null && 'cause' in err) {
-    const cause = (err as { cause: unknown }).cause;
-    if (hasPgErrorCode(cause)) {
-      return cause;
-    }
-  }
-  return null;
-}
+import { extractPgError } from '../utils/pg-error.js';
 
 /** Global Express error handler normalizing domain, validation, and database errors. */
 export const errorMiddleware: ErrorRequestHandler = (err, _req, res, _next) => {
@@ -44,7 +23,7 @@ export const errorMiddleware: ErrorRequestHandler = (err, _req, res, _next) => {
     return;
   }
 
-  const pgError = getPgError(err);
+  const pgError = extractPgError(err);
   if (pgError) {
     if (pgError.code === '23505') {
       sendError(res, 409, ERROR_CODES.CONFLICT, MESSAGES.CONFLICT);

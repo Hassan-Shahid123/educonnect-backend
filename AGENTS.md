@@ -29,7 +29,11 @@ Follow the SDS five-layer client-server modular monolith. Do **not** introduce m
 
 ## 3. Coding Conventions & Project Structure
 
-- **Design Style:** Procedural and functional modular design (stateless route handlers and plain service functions; avoid OOP class hierarchies outside `AppError`). Prefer simple, readable, maintainable code.
+- **Design Style:** Procedural and functional modular design (stateless route handlers, plain service functions, and focused repository functions; avoid OOP class hierarchies outside `AppError`). Prefer simple, readable, maintainable code.
+- **DRY & Repository Layering:**
+  - Keep database queries (`SELECT`, `INSERT`, `UPDATE`, `DELETE`, joins, counts, pagination) in dedicated `*.repository.ts` files and keep business rules, validation, orchestration, and domain error mapping in `*.service.ts` files.
+  - Eliminate repeated code proactively: extract small, focused helpers for repeated column projections, joins, subqueries, filter predicates, pagination metadata/offset calculations, row mappers, and shared utilities (e.g., `extractPgError` in `src/utils/pg-error.ts`).
+  - Keep helpers local and focused—do **not** introduce over-engineered generic query builders, base repository classes, or speculative abstractions for one-off queries.
 - **TypeScript & Tooling:** `strict: true`, `noUncheckedIndexedAccess: true`, `moduleResolution: "NodeNext"` (**use `.js` extensions on relative TS imports**), `@typescript-eslint/consistent-type-imports` (`import type`), ESLint, and `oxfmt`.
 - **Directory Layout:**
   - `src/app.ts`, `src/server.ts` — Express app factory and server bootstrap/shutdown.
@@ -37,11 +41,11 @@ Follow the SDS five-layer client-server modular monolith. Do **not** introduce m
   - `src/constants/` — Shared SRS/SDS `limits.ts`, `error-codes.ts`, and `messages.ts`.
   - `src/db/` — Drizzle pool/client (`index.ts` exporting `DbOrTx`/`DbTransaction`), schema files (`schema/index.ts`), and migrations (`migrations/`).
   - `src/middleware/` — `validate.middleware.ts`, `error.middleware.ts`, `not-found.middleware.ts`, and auth/RBAC/membership guards.
-  - `src/modules/` — Feature subsystems (`SS-1` to `SS-9`) with routes, handlers, services, and Zod schemas.
+  - `src/modules/` — Feature subsystems (`SS-1` to `SS-9`) with routes, handlers, services, repositories, and Zod schemas.
   - `src/integrations/` — External provider adapters (Supabase Storage, Gemini, Resend).
   - `src/jobs/` — In-process background job runner backed by the `job` table.
   - `src/routes/index.ts` — Mounts feature routers under `/api/v1`.
-  - `src/utils/` — `api-response.ts` and `app-error.ts`.
+  - `src/utils/` — `api-response.ts`, `app-error.ts`, and shared utilities (`pg-error.ts`).
   - `tests/unit/`, `tests/integration/` — Vitest and Supertest test suites.
 
 ---
@@ -60,7 +64,7 @@ Follow the SDS five-layer client-server modular monolith. Do **not** introduce m
 - Define schemas in `src/db/schema/` (re-exported from `src/db/schema/index.ts`) and manage all changes via Drizzle migrations (`npm run db:generate`, `npm run db:migrate`).
 - Follow SDS conventions: `uuid` PKs (`gen_random_uuid()`) for URL-exposed entities, `bigint identity` for append-only logs/queues, composite PKs for associative tables, UTC `timestamptz`, `CHECK` constraints for fixed enums, and status-based retirement/soft-delete instead of hard deletes.
 - Preserve core SDS indexes/constraints: unified `post` table (`ix_post_feed`, `uq_post_one_accepted`, partial HNSW `ix_post_embedding_hnsw` and partial GIN `ix_post_search_gin` filtered to `status = 'published' AND post_type <> 'comment'`), `uq_community_code`, and self-vote prevention on `answer_vote`.
-- Accept `DbOrTx` in service functions when operations participate in transactions.
+- Accept `DbOrTx` in repository and service functions when operations participate in transactions.
 
 ---
 
