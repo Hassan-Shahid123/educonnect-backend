@@ -8,6 +8,7 @@ const { mockCheckDbHealth } = vi.hoisted(() => ({
 }));
 
 vi.mock('../../src/db/index.js', () => ({
+  db: {},
   checkDbHealth: mockCheckDbHealth,
 }));
 

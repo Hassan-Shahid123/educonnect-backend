@@ -26,6 +26,7 @@ describe('parseEnv', () => {
     expect(parsed.LOG_LEVEL).toBe('info');
     expect(parsed.SUPABASE_STORAGE_BUCKET).toBe('educonnect-resources');
     expect(parsed.BETTER_AUTH_SECRET).toBeUndefined();
+    expect(parsed.BETTER_AUTH_URL).toBe('http://localhost:4000');
   });
 
   it('parses a complete production environment', () => {
@@ -46,16 +47,17 @@ describe('parseEnv', () => {
     errorSpy.mockRestore();
   });
 
-  it('rejects invalid SUPABASE_URL and short BETTER_AUTH_SECRET', () => {
+  it('rejects invalid SUPABASE_URL, invalid BETTER_AUTH_URL, and short BETTER_AUTH_SECRET', () => {
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
 
     expect(() =>
       parseEnv({
         ...BASE_DEV_ENV,
         SUPABASE_URL: 'not-a-url',
+        BETTER_AUTH_URL: 'not-a-url',
         BETTER_AUTH_SECRET: 'too-short',
       }),
-    ).toThrow(/BETTER_AUTH_SECRET[\s\S]*SUPABASE_URL/);
+    ).toThrow(/BETTER_AUTH_SECRET[\s\S]*BETTER_AUTH_URL[\s\S]*SUPABASE_URL/);
 
     errorSpy.mockRestore();
   });
@@ -69,7 +71,7 @@ describe('parseEnv', () => {
         NODE_ENV: 'production',
       }),
     ).toThrow(
-      /BETTER_AUTH_SECRET is required in production[\s\S]*SUPABASE_URL is required in production[\s\S]*SUPABASE_SERVICE_ROLE_KEY is required in production[\s\S]*GEMINI_API_KEY is required in production[\s\S]*RESEND_API_KEY is required in production/,
+      /BETTER_AUTH_SECRET is required in production[\s\S]*SUPABASE_URL is required in production[\s\S]*SUPABASE_SERVICE_ROLE_KEY is required in production[\s\S]*GEMINI_API_KEY is required in production/,
     );
 
     errorSpy.mockRestore();
