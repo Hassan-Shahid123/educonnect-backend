@@ -38,9 +38,9 @@ Tracks completion of the backend MVP defined in [implementation_plan.md](./imple
 
 ### Task 3 — Server-Side RBAC Middleware, Protected SS-1 Endpoints & Admin Seed
 
-- [ ] Implement `requireAuth` and `requireRole(...roles)` middleware in `src/middleware/auth.middleware.ts` and augment `src/types/express.d.ts`
-- [ ] Expose `GET /api/v1/users/me` (`requireAuth`) and `PATCH /api/v1/admin/users/:userId/status` (`requireAuth`, `requireRole('admin')`)
-- [ ] Add idempotent dev/test Administrator seed script (`src/db/seed.ts`)
+- [x] Implement `requireAuth` and `requireRole(...roles)` middleware in `src/middleware/auth.middleware.ts` and augment `src/types/express.d.ts`
+- [x] Expose `GET /api/v1/users/me` (`requireAuth`) and `PATCH /api/v1/admin/users/:userId/status` (`requireAuth`, `requireRole('admin')`)
+- [x] Add idempotent dev/test Administrator seed script (`src/db/seed.ts`)
 
 ### Task 4 — Unit & Integration Tests, Clean Migration & Verification
 
