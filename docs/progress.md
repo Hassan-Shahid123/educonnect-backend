@@ -32,9 +32,9 @@ Tracks completion of the backend MVP defined in [implementation_plan.md](./imple
 
 ### Task 2 — Better Auth Configuration, Registration Guard, Lockout & Sessions
 
-- [ ] Implement `src/modules/auth/lockout.service.ts` (5 consecutive failures -> 15-minute lockout, expiry reset) and `src/modules/auth/auth.service.ts` (`revokeUserSessions`, `setAccountStatus`, `changeUserRole`)
-- [ ] Configure Better Auth (`src/modules/auth/auth.config.ts`) with Drizzle/PostgreSQL adapter, `requireEmailVerification: false`, registration role validation (`student` | `peer_mentor` only, password >= 8 chars, duplicate email rejection), 30-minute session inactivity timeout, immediate logout invalidation, and suspended-account login blocking
-- [ ] Mount Better Auth handler at `/api/v1/auth/*splat` before `express.json()` in `src/app.ts`
+- [x] Implement `src/modules/auth/lockout.service.ts` (5 consecutive failures -> 15-minute lockout, expiry reset) and `src/modules/auth/auth.service.ts` (`revokeUserSessions`, `setAccountStatus`, `changeUserRole`)
+- [x] Configure Better Auth (`src/modules/auth/auth.config.ts`) with Drizzle/PostgreSQL adapter, `requireEmailVerification: false`, registration role validation (`student` | `peer_mentor` only, password >= 8 chars, duplicate email rejection), 30-minute session inactivity timeout, immediate logout invalidation, and suspended-account login blocking
+- [x] Mount Better Auth handler at `/api/v1/auth/*splat` before `express.json()` in `src/app.ts`
 
 ### Task 3 — Server-Side RBAC Middleware, Protected SS-1 Endpoints & Admin Seed
 
