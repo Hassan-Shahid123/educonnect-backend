@@ -4,6 +4,7 @@ process.env.DATABASE_URL ??= 'postgresql://postgres:postgres@localhost:5432/educ
 process.env.CORS_ORIGIN ??= 'http://localhost:3000';
 process.env.LOG_LEVEL ??= 'silent';
 process.env.BETTER_AUTH_SECRET ??= 'test-better-auth-secret-at-least-32-characters-long';
+process.env.BETTER_AUTH_URL ??= 'http://localhost:4000';
 process.env.SUPABASE_URL ??= 'https://test-project.supabase.co';
 process.env.SUPABASE_SERVICE_ROLE_KEY ??= 'test-supabase-service-role-key';
 process.env.SUPABASE_STORAGE_BUCKET ??= 'educonnect-resources';

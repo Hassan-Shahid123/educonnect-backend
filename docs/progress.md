@@ -21,16 +21,32 @@ Tracks completion of the backend MVP defined in [implementation_plan.md](./imple
 
 ---
 
-## Phase 2: Authentication & Server-Side RBAC (Better Auth — No Email Verification)
+## Phase 2: Authentication & Server-Side RBAC (Better Auth — No Email Verification / No Emails in MVP)
 
-- [ ] Install and configure Better Auth on Express with Drizzle/PostgreSQL adapter and `requireEmailVerification: false`
-- [ ] Extend user schema with `role` (`student` | `peer_mentor` | `admin`, default `student`) and `status` (`active` | `suspended`, default `active`)
-- [ ] Enforce registration validation (allow only `student` or `peer_mentor`, password >= 8 chars, reject duplicate emails)
-- [ ] Configure 30-minute session inactivity timeout and immediate invalidation on logout
-- [ ] Implement brute-force login lockout (5 consecutive failures -> 15-minute lockout, generic errors) and suspended-account blocking
-- [ ] Implement forgot-password and 1-hour password reset via Better Auth + Resend adapter (`src/integrations/email.ts`), revoking existing sessions on reset
-- [ ] Implement `requireAuth` and `requireRole(...roles)` middleware and add dev/test Administrator seed script
-- [ ] Add unit and Supertest integration tests (`401`/`403` RBAC, lockout, timeout, password reset) and verify `npm run check`
+### Task 1 — Dependencies, Environment, Auth Constants & Drizzle Auth Schema
+
+- [x] Install `better-auth` and add `db:seed` script to `package.json` (Resend / email sending excluded from MVP)
+- [x] Update `src/config/env.ts` (`BETTER_AUTH_URL`, optional `RESEND_API_KEY`), `.env.example`, `tests/setup.ts`, `tests/unit/env.test.ts`, `src/constants/limits.ts`, and `src/constants/messages.ts`
+- [x] Define Drizzle auth schema (`app_user`, `auth_session`, `auth_account`, `auth_verification`) in `src/db/schema/auth.ts` with `uuid` PKs, `timestamptz`, `CHECK` constraints, and FK indexes
+- [x] Generate and apply migration `0001_create_auth_tables.sql` via `drizzle-kit generate` and `npm run db:migrate`
+
+### Task 2 — Better Auth Configuration, Registration Guard, Lockout & Sessions
+
+- [ ] Implement `src/modules/auth/lockout.service.ts` (5 consecutive failures -> 15-minute lockout, expiry reset) and `src/modules/auth/auth.service.ts` (`revokeUserSessions`, `setAccountStatus`, `changeUserRole`)
+- [ ] Configure Better Auth (`src/modules/auth/auth.config.ts`) with Drizzle/PostgreSQL adapter, `requireEmailVerification: false`, registration role validation (`student` | `peer_mentor` only, password >= 8 chars, duplicate email rejection), 30-minute session inactivity timeout, immediate logout invalidation, and suspended-account login blocking
+- [ ] Mount Better Auth handler at `/api/v1/auth/*splat` before `express.json()` in `src/app.ts`
+
+### Task 3 — Server-Side RBAC Middleware, Protected SS-1 Endpoints & Admin Seed
+
+- [ ] Implement `requireAuth` and `requireRole(...roles)` middleware in `src/middleware/auth.middleware.ts` and augment `src/types/express.d.ts`
+- [ ] Expose `GET /api/v1/users/me` (`requireAuth`) and `PATCH /api/v1/admin/users/:userId/status` (`requireAuth`, `requireRole('admin')`)
+- [ ] Add idempotent dev/test Administrator seed script (`src/db/seed.ts`)
+
+### Task 4 — Unit & Integration Tests, Clean Migration & Verification
+
+- [ ] Add unit tests for lockout service (`tests/unit/lockout.test.ts`) and auth/RBAC middleware (`tests/unit/auth-middleware.test.ts`)
+- [ ] Add Supertest integration tests (`tests/integration/auth.test.ts`) covering registration, generic login errors, 5-attempt lockout, suspended accounts, logout/30-min timeout, and `401`/`403` RBAC
+- [ ] Verify clean migrations, idempotent `npm run db:seed`, `npm run check`, and `npm run test:coverage` (>= 70%)
 
 ---
 
