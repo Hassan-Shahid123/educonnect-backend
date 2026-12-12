@@ -89,8 +89,8 @@ Tracks completion of the backend MVP defined in [implementation_plan.md](./imple
 
 ### Task 2 — Zod Validation Schemas & Q&A Repository Layer
 
-- [ ] Implement Zod 4 request, query, and param validation schemas in `src/modules/qa/qa.schemas.ts`
-- [ ] Implement dedicated repository layer (`src/modules/qa/qa.repository.ts`) for paginated question feeds (`recent`/`votes`, `unanswered`), non-N+1 thread detail, post CRUD/soft-delete, atomic vote upsert/delete, and row-locked accepted-answer selection
+- [x] Implement Zod 4 request, query, and param validation schemas in `src/modules/qa/qa.schemas.ts`
+- [x] Implement dedicated repository layer (`src/modules/qa/qa.repository.ts`, `src/modules/qa/answers.repository.ts`, `src/modules/qa/comments.repository.ts`) for paginated question feeds (`recent`/`votes`, `unanswered`), non-N+1 thread detail, post CRUD/soft-delete, atomic vote upsert/delete, and row-locked accepted-answer selection
 
 ### Task 3 — Q&A Service Layer & REST API Routes
 
