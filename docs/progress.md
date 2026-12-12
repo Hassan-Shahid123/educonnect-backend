@@ -52,12 +52,29 @@ Tracks completion of the backend MVP defined in [implementation_plan.md](./imple
 
 ## Phase 3: Course Communities
 
-- [ ] Add Drizzle schema and migration for `community` (`uq_community_code`) and `community_membership`
-- [ ] Implement `requireRole('admin')` endpoints to create, edit, and archive course communities
-- [ ] Implement authenticated endpoints to list/search active communities with member counts and fetch single community details
-- [ ] Implement join/leave endpoints (prevent duplicate joins, reject archived communities, retain prior posts on leave) and "My Courses" endpoint
-- [ ] Implement `requireCommunityMember` middleware restricting posting/uploads to active members
-- [ ] Add unit and Supertest integration tests for community management, membership, and `403` guards
+### Task 1 — Branch Setup, Community Constants & Drizzle Schema / Migration
+
+- [x] Add community field/pagination limits (`src/constants/limits.ts`) and plain-language messages (`src/constants/messages.ts`)
+- [x] Define Drizzle schema (`community` with partial unique index `uq_community_code`, and `community_membership` with composite PK `pk_community_membership` and FK index `ix_community_membership_community_id`) in `src/db/schema/community.ts` and re-export from `src/db/schema/index.ts`
+- [x] Generate and apply migration `0002_create_community_tables.sql` via `drizzle-kit generate` and `npm run db:migrate`
+- [x] Harden PostgreSQL error handling (`src/utils/pg-error.ts` and `src/middleware/error.middleware.ts`) to inspect Drizzle-wrapped `err.cause`
+
+### Task 2 — Zod Validation Schemas, Repository Layer & Service Layer
+
+- [x] Implement Zod 4 request/query validation schemas in `src/modules/communities/community.schemas.ts`
+- [x] Implement dedicated repository layer (`src/modules/communities/community.repository.ts`) encapsulating all Drizzle queries, joins, member-count subqueries, and pagination
+- [x] Implement stateless community service layer (`src/modules/communities/community.service.ts`) for Admin CRUD, browse/search/detail, join/leave, "My Courses", and membership state lookup
+
+### Task 3 — `requireCommunityMember` Middleware & Community REST Routes
+
+- [x] Implement `requireCommunityMember` and `getCommunityContext` in `src/middleware/community-member.middleware.ts` and augment `src/types/express.d.ts`
+- [x] Implement and mount `/api/v1/communities` (browse/search active courses, "My Courses", detail, join/leave) and `/api/v1/admin/communities` (list, create, edit, archive) in `src/modules/communities/community.routes.ts` and `src/routes/index.ts`
+
+### Task 4 — Unit & Integration Tests, Documentation & Coverage Verification
+
+- [x] Add unit tests for `extractPgError` (`tests/unit/pg-error.test.ts`), community Zod schemas (`tests/unit/community-schemas.test.ts`), and `requireCommunityMember` (`tests/unit/community-middleware.test.ts`)
+- [x] Add Supertest integration tests (`tests/integration/community.test.ts`) covering Admin CRUD/RBAC, duplicate code conflicts, browse/search/wildcard escaping, pagination, join/leave/"My Courses", archived community rules, and end-to-end `requireCommunityMember` guards
+- [x] Update Phase 3 status in documentation (`docs/progress.md`, `docs/api-specification.md`, `docs/architecture.md`, `docs/database.md`) and verify `npm run check` and `npm run test:coverage` (>= 70%)
 
 ---
 

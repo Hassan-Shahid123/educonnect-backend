@@ -8,34 +8,24 @@ import { MESSAGES } from '../../src/constants/messages.js';
 import { closeDb, db } from '../../src/db/index.js';
 import { appUser, authSession } from '../../src/db/schema/auth.js';
 import { seedAdmin } from '../../src/db/seed.js';
+import {
+  signInAndGetCookie as signInWithApp,
+  signUpAndGetCookie as signUpWithApp,
+} from '../helpers/auth.helpers.js';
 
 const app = createApp();
 
-function extractCookieHeader(res: request.Response): string {
-  const setCookie = res.headers['set-cookie'];
-  if (!setCookie) {
-    return '';
-  }
-  const cookies = Array.isArray(setCookie) ? setCookie : [setCookie];
-  return cookies
-    .map((cookie) => cookie.split(';')[0]?.trim())
-    .filter((pair): pair is string => Boolean(pair))
-    .join('; ');
-}
-
-async function signUpAndGetCookie(payload: {
+function signUpAndGetCookie(payload: {
   name: string;
   email: string;
   password: string;
   role?: string;
 }) {
-  const res = await request(app).post('/api/v1/auth/sign-up/email').send(payload);
-  return { res, cookie: extractCookieHeader(res) };
+  return signUpWithApp(app, payload);
 }
 
-async function signInAndGetCookie(email: string, password: string) {
-  const res = await request(app).post('/api/v1/auth/sign-in/email').send({ email, password });
-  return { res, cookie: extractCookieHeader(res) };
+function signInAndGetCookie(email: string, password: string) {
+  return signInWithApp(app, email, password);
 }
 
 describe('Phase 2: Authentication & Server-Side RBAC Integration', () => {

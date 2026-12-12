@@ -15,6 +15,13 @@
       "when": 1796884763858,
       "tag": "0001_create_auth_tables",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796897681492,
+      "tag": "0002_create_community_tables",
+      "breakpoints": true
     }
   ]
 }

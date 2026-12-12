@@ -5,15 +5,7 @@ import { ERROR_CODES } from '../constants/error-codes.js';
 import { MESSAGES } from '../constants/messages.js';
 import { sendError } from '../utils/api-response.js';
 import { AppError, type ErrorDetail } from '../utils/app-error.js';
-
-function isPgError(err: unknown): err is { code: string } {
-  return (
-    typeof err === 'object' &&
-    err !== null &&
-    'code' in err &&
-    typeof (err as { code: unknown }).code === 'string'
-  );
-}
+import { extractPgError } from '../utils/pg-error.js';
 
 /** Global Express error handler normalizing domain, validation, and database errors. */
 export const errorMiddleware: ErrorRequestHandler = (err, _req, res, _next) => {
@@ -31,12 +23,13 @@ export const errorMiddleware: ErrorRequestHandler = (err, _req, res, _next) => {
     return;
   }
 
-  if (isPgError(err)) {
-    if (err.code === '23505') {
+  const pgError = extractPgError(err);
+  if (pgError) {
+    if (pgError.code === '23505') {
       sendError(res, 409, ERROR_CODES.CONFLICT, MESSAGES.CONFLICT);
       return;
     }
-    if (err.code === '23503' || err.code === '22P02') {
+    if (pgError.code === '23503' || pgError.code === '22P02') {
       sendError(res, 400, ERROR_CODES.BAD_REQUEST, MESSAGES.BAD_REQUEST);
       return;
     }

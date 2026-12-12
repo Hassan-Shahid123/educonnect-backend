@@ -13,4 +13,11 @@ export const MESSAGES = {
   LOGIN_LOCKED_OUT: 'Too many failed login attempts. Please try again in 15 minutes.',
   ACCOUNT_SUSPENDED: 'Your account has been suspended. Please contact an administrator.',
   INVALID_REGISTRATION_ROLE: 'Role must be either student or peer_mentor.',
+  COMMUNITY_NOT_FOUND: 'Course community not found.',
+  COMMUNITY_CODE_CONFLICT: 'A course community with this code already exists.',
+  COMMUNITY_ARCHIVED_JOIN: 'Cannot join an archived course community.',
+  COMMUNITY_ARCHIVED_POST: 'This course community is archived and no longer accepts new posts.',
+  COMMUNITY_ALREADY_MEMBER: 'You are already a member of this course community.',
+  COMMUNITY_NOT_MEMBER: 'You are not a member of this course community.',
+  COMMUNITY_MEMBERSHIP_REQUIRED: 'You must join this course community before posting or uploading.',
 } as const;

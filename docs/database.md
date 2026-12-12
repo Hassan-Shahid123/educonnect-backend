@@ -104,11 +104,11 @@ erDiagram
 
 ## 3. Implemented Migrations
 
-| Migration File                                       | Phase   | Status                                          | Summary                                                                                                                             |
-| :--------------------------------------------------- | :------ | :---------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------- |
-| `src/db/migrations/0000_enable_pgvector.sql`         | Phase 1 | Verified                                        | Enables `pgvector` (`CREATE EXTENSION IF NOT EXISTS vector;`)                                                                       |
-| `src/db/migrations/0001_create_auth_tables.sql`      | Phase 2 | Verified                                        | Creates `app_user`, `auth_session`, `auth_account`, `auth_verification`, FKs, `CHECK` constraints, and indexes                      |
-| `src/db/migrations/0002_create_community_tables.sql` | Phase 3 | In Progress (`feat/phase-3-course-communities`) | Creates `community`, `community_membership`, FKs, `CHECK` constraints, partial unique index `uq_community_code`, and lookup indexes |
+| Migration File                                       | Phase   | Status   | Summary                                                                                                                             |
+| :--------------------------------------------------- | :------ | :------- | :---------------------------------------------------------------------------------------------------------------------------------- |
+| `src/db/migrations/0000_enable_pgvector.sql`         | Phase 1 | Verified | Enables `pgvector` (`CREATE EXTENSION IF NOT EXISTS vector;`)                                                                       |
+| `src/db/migrations/0001_create_auth_tables.sql`      | Phase 2 | Verified | Creates `app_user`, `auth_session`, `auth_account`, `auth_verification`, FKs, `CHECK` constraints, and indexes                      |
+| `src/db/migrations/0002_create_community_tables.sql` | Phase 3 | Verified | Creates `community`, `community_membership`, FKs, `CHECK` constraints, partial unique index `uq_community_code`, and lookup indexes |
 
 ---
 
@@ -160,7 +160,7 @@ Required by Better Auth's adapter schema for verification/reset tokens (currentl
 
 ---
 
-### 4.2 Course Communities (`src/db/schema/community.ts` — Phase 3, In Progress)
+### 4.2 Course Communities (`src/db/schema/community.ts` — Phase 3, Verified)
 
 #### `community`
 
