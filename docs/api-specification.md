@@ -163,9 +163,9 @@ Mounted at `/api/v1/auth/*splat`. Email verification (`requireEmailVerification:
 
 ---
 
-## 4. Implemented Endpoints (In Progress — Phase 3)
+## 4. Implemented Endpoints (Verified — Phase 3)
 
-> **Status:** Implemented in code on branch `feat/phase-3-course-communities` (`src/modules/communities/community.routes.ts`, mounted in `src/routes/index.ts`); unit and Supertest integration tests are pending.
+> **Status:** Implemented and verified on branch `feat/phase-3-course-communities` (`src/modules/communities/community.routes.ts`, mounted in `src/routes/index.ts`) with unit and Supertest integration tests (`tests/unit/community-*.test.ts`, `tests/integration/community.test.ts`).
 
 ### 4.1 Member Community Endpoints (`/api/v1/communities`)
 
