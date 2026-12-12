@@ -1,0 +1,290 @@
+# EduConnect API Specification
+
+This document specifies all **implemented** REST API endpoints, authentication requirements, request validation rules, response envelopes, and error handling in `educonnect-backend`, followed by a concise summary of planned endpoints.
+
+All routes are mounted under `/api/v1` (`src/app.ts`, `src/routes/index.ts`).
+
+---
+
+## 1. General Conventions
+
+- **Base Path:** `/api/v1`
+- **Content Type:** `application/json` (request body limit: `1mb`, `MAX_JSON_BODY_SIZE` in `src/constants/limits.ts`).
+- **CORS:** Configured with `origin: env.CORS_ORIGIN` and `credentials: true` (`src/app.ts`).
+- **Authentication Mechanism:** Better Auth PostgreSQL-backed HTTP-only session cookie (`better-auth.session_token`).
+  - Inactivity timeout: **30 minutes** (`SESSION_INACTIVITY_TIMEOUT_MINUTES = 30`).
+  - Sliding session refresh interval: **60 seconds** (`SESSION_UPDATE_AGE_SECONDS = 60`).
+  - Protected routes run `requireAuth` (`src/middleware/auth.middleware.ts`), which validates the session, checks `status !== 'suspended'` (revoking all sessions and returning `403` if suspended), and attaches `{ user, session }` to `res.locals.auth`.
+- **Server-Side Validation:** All custom endpoints validate `params`, `query`, and `body` via `validate(...)` (`src/middleware/validate.middleware.ts`) using Zod 4 schemas.
+
+### Standard Response Envelopes (`src/utils/api-response.ts`)
+
+All custom EduConnect routes return one of the following shapes:
+
+- **Success (`200` / `201`):**
+  ```json
+  {
+    "success": true,
+    "data": {},
+    "meta": { "page": 1, "limit": 20, "total": 42 }
+  }
+  ```
+  (`meta` is included only on paginated endpoints.)
+- **No Content (`204`):** Empty response body (`sendNoContent`).
+- **Error (`4xx` / `5xx`):**
+  ```json
+  {
+    "success": false,
+    "error": {
+      "code": "VALIDATION_ERROR",
+      "message": "Please check the highlighted fields and try again.",
+      "details": [{ "field": "code", "message": "Course code must be at least 2 characters." }]
+    }
+  }
+  ```
+  (`details` is omitted when empty.)
+
+> **Note on Better Auth Routes (`/api/v1/auth/*`):** Routes handled directly by Better Auth (`toNodeHandler(auth)`) return Better Auth's native JSON format (e.g., `{ user, session, token }` on success and `{ code, message }` on error) rather than the `sendSuccess`/`sendError` envelope.
+
+---
+
+## 2. Error Handling (`src/middleware/error.middleware.ts`)
+
+| Error Code (`src/constants/error-codes.ts`) | HTTP Status | Trigger / Normalization                                                                                           |
+| :------------------------------------------ | :---------- | :---------------------------------------------------------------------------------------------------------------- |
+| `VALIDATION_ERROR`                          | `400`       | Zod schema failure (`ZodError`), includes field-level `details`                                                   |
+| `BAD_REQUEST`                               | `400`       | `badRequest(...)`, PostgreSQL `23503` (FK violation) or `22P02` (invalid syntax/UUID)                             |
+| `UNAUTHORIZED`                              | `401`       | Missing, invalid, or expired session (`requireAuth`)                                                              |
+| `FORBIDDEN`                                 | `403`       | Insufficient role (`requireRole`), suspended account, non-member or archived community (`requireCommunityMember`) |
+| `NOT_FOUND`                                 | `404`       | Unmatched route (`notFoundMiddleware`) or missing entity (`notFound(...)`)                                        |
+| `CONFLICT`                                  | `409`       | Domain conflict (`conflict(...)`) or PostgreSQL `23505` (unique constraint violation)                             |
+| `TOO_MANY_REQUESTS`                         | `429`       | Rate limit / lockout (`tooManyRequests(...)`)                                                                     |
+| `SERVICE_UNAVAILABLE`                       | `503`       | DB/extension health failure or upstream storage failure (`serviceUnavailable(...)`)                               |
+| `INTERNAL_ERROR`                            | `500`       | Unhandled server errors (logged internally via Pino; stack traces/details never exposed)                          |
+
+---
+
+## 3. Implemented Endpoints (Verified — Phases 1 & 2)
+
+### 3.1 Health (`src/routes/health.routes.ts`)
+
+#### `GET /api/v1/health`
+
+- **Auth:** Public
+- **Response (`200`):**
+  ```json
+  {
+    "success": true,
+    "data": {
+      "status": "ok",
+      "database": "connected",
+      "pgvector": true,
+      "timestamp": "2026-12-12T00:00:00.000Z",
+      "uptime": 120
+    }
+  }
+  ```
+- **Errors:** `503 SERVICE_UNAVAILABLE` if PostgreSQL connection fails or the `pgvector` extension is not enabled.
+
+---
+
+### 3.2 Authentication — Better Auth (`src/modules/auth/auth.config.ts`)
+
+Mounted at `/api/v1/auth/*splat`. Email verification (`requireEmailVerification: false`) and password reset emails are **not enabled** in the current MVP.
+
+#### `POST /api/v1/auth/sign-up/email`
+
+- **Auth:** Public
+- **Request Body:**
+  | Field      | Type     | Rules                                                                                |
+  | :--------- | :------- | :----------------------------------------------------------------------------------- |
+  | `name`     | `string` | Required, trimmed, 1–100 chars                                                       |
+  | `email`    | `string` | Required, valid email, normalized to lowercase                                       |
+  | `password` | `string` | Required, 8–128 chars                                                                |
+  | `role`     | `string` | Optional, `'student' \| 'peer_mentor'` (defaults to `'student'`; `'admin'` rejected) |
+- **Response (`200`):** Better Auth user/session payload + `Set-Cookie: better-auth.session_token=...` (auto-signed in immediately).
+- **Errors:** `400` validation error (invalid role/email/name/short password); `400`/`409`/`422` duplicate email.
+
+#### `POST /api/v1/auth/sign-in/email`
+
+- **Auth:** Public
+- **Request Body:** `{ "email": "string", "password": "string" }`
+- **Behavior & Security Hooks (`lockout.service.ts`):**
+  - Blocks suspended accounts before credential verification with `403` and the suspension reason message.
+  - Blocks locked accounts with `429` (`"Too many failed login attempts. Please try again in 15 minutes."`).
+  - Normalizes failed credential attempts (`401`) to the generic message `"Invalid email or password."` and atomically increments `failed_login_count`; **5 consecutive failures** trigger a **15-minute lockout**.
+  - Resets `failed_login_count` and `locked_until` on successful login (and automatically clears expired lockouts).
+- **Response (`200`):** Better Auth user/session payload + `Set-Cookie`.
+
+#### `POST /api/v1/auth/sign-out`
+
+- **Auth:** Session cookie
+- **Response (`200`):** Immediately deletes the session from `auth_session` and clears the cookie.
+
+#### `GET /api/v1/auth/get-session`
+
+- **Auth:** Session cookie
+- **Response (`200`):** Better Auth built-in session/user payload (or `null` if unauthenticated).
+
+---
+
+### 3.3 Users & Admin User Management (`src/modules/auth/auth.routes.ts`)
+
+#### `GET /api/v1/users/me`
+
+- **Auth:** `requireAuth` (any active authenticated role)
+- **Response (`200`):**
+  ```json
+  {
+    "success": true,
+    "data": {
+      "id": "uuid",
+      "name": "Alice Student",
+      "email": "alice@educonnect.edu",
+      "role": "student",
+      "status": "active"
+    }
+  }
+  ```
+- **Errors:** `401 UNAUTHORIZED`, `403 FORBIDDEN` (if account is suspended; revokes active sessions).
+
+#### `PATCH /api/v1/admin/users/:userId/status`
+
+- **Auth:** `requireAuth`, `requireRole('admin')`
+- **Path Params:** `userId` (`uuid`)
+- **Request Body (`auth.schemas.ts`):**
+  | Field              | Type             | Rules                                                                              |
+  | :----------------- | :--------------- | :--------------------------------------------------------------------------------- |
+  | `status`           | `string`         | Required, `'active' \| 'suspended'`                                                |
+  | `suspensionReason` | `string \| null` | Optional, trimmed, 1–500 chars when provided (cleared to `null` when reactivating) |
+- **Behavior:** Rejects self-suspension (`400`). When setting `status = 'suspended'`, atomically updates `app_user` and revokes all active rows in `auth_session` within a transaction.
+- **Response (`200`):** Updated `PublicUser` (`{ id, name, email, role, status, suspensionReason }`).
+- **Errors:** `400 BAD_REQUEST` / `VALIDATION_ERROR`, `401 UNAUTHORIZED`, `403 FORBIDDEN`, `404 NOT_FOUND`.
+
+---
+
+## 4. Implemented Endpoints (In Progress — Phase 3)
+
+> **Status:** Implemented in code on branch `feat/phase-3-course-communities` (`src/modules/communities/community.routes.ts`, mounted in `src/routes/index.ts`); unit and Supertest integration tests are pending.
+
+### 4.1 Member Community Endpoints (`/api/v1/communities`)
+
+All routes require `requireAuth`.
+
+#### `GET /api/v1/communities`
+
+Lists and searches **active** course communities (ordered by `code ASC, name ASC`).
+
+- **Query Params (`listCommunitiesQuerySchema`):**
+  - `search` (optional `string`, trimmed, max `100` chars; case-insensitive substring match against `code` or `name`)
+  - `page` (optional `int >= 1`, default `1`)
+  - `limit` (optional `int 1–50`, default `20`)
+- **Response (`200`):** Paginated `CommunitySummary[]` with `meta: { page, limit, total }`:
+  ```json
+  {
+    "success": true,
+    "data": [
+      {
+        "id": "uuid",
+        "code": "CS101",
+        "name": "Introduction to Computer Science",
+        "description": "Foundational CS course.",
+        "status": "active",
+        "createdAt": "2026-12-12T00:00:00.000Z",
+        "updatedAt": "2026-12-12T00:00:00.000Z",
+        "memberCount": 12,
+        "isMember": true
+      }
+    ],
+    "meta": { "page": 1, "limit": 20, "total": 1 }
+  }
+  ```
+
+#### `GET /api/v1/communities/me`
+
+Lists the authenticated user's joined communities ("My Courses"), ordered by `joinedAt DESC, code ASC`.
+
+- **Query Params (`listMyCommunitiesQuerySchema`):**
+  - `status` (optional `'active' | 'archived' | 'all'`, default `'all'`)
+  - `page` (default `1`), `limit` (1–50, default `20`)
+- **Response (`200`):** Paginated `MyCommunitySummary[]` (same fields as `CommunitySummary`, with `isMember: true` and `joinedAt`) + `meta`.
+
+#### `GET /api/v1/communities/:communityId`
+
+- **Path Params:** `communityId` (`uuid`)
+- **Response (`200`):** Single `CommunitySummary`.
+- **Errors:** `400 VALIDATION_ERROR`, `401 UNAUTHORIZED`, `404 NOT_FOUND`.
+
+#### `POST /api/v1/communities/:communityId/membership`
+
+Joins an active course community.
+
+- **Path Params:** `communityId` (`uuid`)
+- **Response (`201`):** `{ "userId": "uuid", "communityId": "uuid", "joinedAt": "ISO-8601" }`.
+- **Errors:** `404 NOT_FOUND` (community missing), `409 CONFLICT` (community is archived or user is already a member).
+
+#### `DELETE /api/v1/communities/:communityId/membership`
+
+Leaves a course community (retains any prior posts/contributions).
+
+- **Path Params:** `communityId` (`uuid`)
+- **Response (`204`):** No content.
+- **Errors:** `404 NOT_FOUND` (community missing or user is not a member).
+
+---
+
+### 4.2 Admin Community Endpoints (`/api/v1/admin/communities`)
+
+All routes require `requireAuth` and `requireRole('admin')`.
+
+#### `GET /api/v1/admin/communities`
+
+Lists all communities across statuses.
+
+- **Query Params (`adminListCommunitiesQuerySchema`):** `search?` (max `100`), `status` (`'active' | 'archived' | 'all'`, default `'all'`), `page` (default `1`), `limit` (1–50, default `20`).
+- **Response (`200`):** Paginated `CommunitySummary[]` + `meta`.
+
+#### `POST /api/v1/admin/communities`
+
+Creates a new active course community.
+
+- **Request Body (`createCommunityBodySchema`):**
+  | Field         | Type             | Rules                                                                   |
+  | :------------ | :--------------- | :---------------------------------------------------------------------- |
+  | `code`        | `string`         | Required, trimmed, uppercased, 2–32 chars, `/^[A-Z0-9][A-Z0-9\s\-/]*$/` |
+  | `name`        | `string`         | Required, trimmed, 2–150 chars                                          |
+  | `description` | `string \| null` | Optional, trimmed, max 2000 chars (empty string normalized to `null`)   |
+- **Response (`201`):** `CommunityRecord` (`id`, `code`, `name`, `description`, `status`, `createdAt`, `updatedAt`).
+- **Errors:** `400 VALIDATION_ERROR`, `401`, `403`, `409 CONFLICT` (case-insensitive duplicate `code`).
+
+#### `PATCH /api/v1/admin/communities/:communityId`
+
+Updates mutable community fields.
+
+- **Path Params:** `communityId` (`uuid`)
+- **Request Body (`updateCommunityBodySchema`):** At least one of `code`, `name`, or `description` (same field rules as create).
+- **Response (`200`):** Updated `CommunityRecord`.
+- **Errors:** `400 VALIDATION_ERROR`, `401`, `403`, `404 NOT_FOUND`, `409 CONFLICT`.
+
+#### `PATCH /api/v1/admin/communities/:communityId/archive`
+
+Idempotently archives a community (`status = 'archived'`).
+
+- **Path Params:** `communityId` (`uuid`)
+- **Response (`200`):** Archived `CommunityRecord`.
+- **Errors:** `400 VALIDATION_ERROR`, `401`, `403`, `404 NOT_FOUND`.
+
+### Community Membership Guard (`src/middleware/community-member.middleware.ts`)
+
+`requireCommunityMember` is implemented for upcoming Phase 4 and Phase 6 community write endpoints. Expecting `requireAuth` and `:communityId`, it returns `401` (unauthenticated), `400` (invalid UUID), `404` (community not found), or `403` (archived community or non-member), and attaches `{ id, code, name, status }` to `res.locals.community`.
+
+---
+
+## 5. Planned Endpoints (Not Yet Implemented)
+
+| Target Phase / Scope | Route Area                             | Planned Functionality                                                                                                                                                                | Reference                                                                                                                      |
+| :------------------- | :------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------- |
+| **MVP Phase 4**      | Academic Q&A (`SS-2`)                  | Create/list/detail/edit/soft-delete questions, answers, and comments; answer voting (no self-vote); single accepted answer                                                           | [implementation_plan.md](./implementation_plan.md#phase-4-academic-qa)                                                         |
+| **MVP Phase 5**      | Search (`SS-6`)                        | `GET /api/v1/search` with `communityId` & `type` filters, `pgvector` semantic ranking, 50/day AI quota, automatic `tsvector` keyword fallback                                        | [implementation_plan.md](./implementation_plan.md#phase-5-search-gemini-embeddings-pgvector-semantic-search--keyword-fallback) |
+| **MVP Phase 6**      | Academic Resources (`SS-3`)            | Two-step upload (metadata + multipart <= 25 MB), retry preserving metadata, list/filter resources, edit/soft-delete own, short-lived signed preview/download URLs                    | [implementation_plan.md](./implementation_plan.md#phase-6-academic-resources)                                                  |
+| **Post-MVP**         | `SS-4`, `SS-5`, `SS-7`, `SS-8`, `SS-9` | Study groups & Jitsi sessions, mentorship & ratings, Socket.IO real-time chat & notifications, reputation & point rules, AI moderation queue, appeals, reports, blocking, audit logs | [SDS.pdf](./SDS.pdf) Table 5.5 (pp. 36–37)                                                                                     |
