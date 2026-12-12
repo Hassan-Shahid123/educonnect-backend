@@ -13,26 +13,26 @@ Consistent with the SDS five-layer client-server architecture, the backend MVP c
 - **External Integrations (behind replaceable adapters):**
   - **Supabase Storage:** Private bucket for academic resource files (up to 25 MB).
   - **Gemini API:** 768-dimensional text embeddings for semantic search.
-  - **Resend:** Transactional emails for password reset only.
+  - _Post-MVP:_ **Resend** (email verification and password reset emails), **Jitsi Meet**, and **Socket.IO**.
 
 ### Explicit MVP Deviations from SRS/SDS
 
-1. **Better Auth without Email Verification:** Replaces the SDS custom JWT + `user_session` + `auth_token` design with **Better Auth** using PostgreSQL-backed sessions and password reset. **Email verification is excluded entirely** (`requireEmailVerification: false`, deviating from FR-003/BR-1): accounts activate immediately on registration, and university affiliation confirmation (FR-004/TBD-1) is deferred to post-MVP.
+1. **Better Auth without Email Verification or Email Sending:** Replaces the SDS custom JWT + `user_session` + `auth_token` design with **Better Auth** using PostgreSQL-backed sessions. **Email verification and transactional emails (including Resend password reset) are deferred to post-MVP** (`requireEmailVerification: false`, deviating from FR-003/FR-009/BR-1): accounts activate immediately on registration, and university affiliation confirmation (FR-004/TBD-1) is deferred to post-MVP.
 2. **Direct Publishing (Moderation Deferred):** Because AI content screening and the Admin moderation queue (SS-9) are post-MVP, new questions, answers, comments, and completed resource uploads transition directly to `status = 'published'`. The SDS `post.status` column (`awaiting_file`, `published`, `removed`) is preserved so SS-9 can be added later without schema rework.
 
 ---
 
 ## 2. MVP vs. Post-MVP Scope Boundary
 
-| Area                                   | MVP Scope (~30% — Covered Here)                                                                                                                                 | Post-MVP Scope (~70% — Deferred)                                                                                                                                                                                                                       |
-| :------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Foundation**                         | Express TS + Drizzle scaffold, PostgreSQL + `pgvector`, private Supabase Storage adapter                                                                        | Production CI/CD hardening, load testing (200 concurrent users), full deployment runbooks                                                                                                                                                              |
-| **Auth & RBAC (SS-1)**                 | Better Auth registration, login, logout, password reset (Resend), 30-min idle sessions, 5-attempt lockout, server-side RBAC (`student`, `peer_mentor`, `admin`) | Email verification (FR-003), university affiliation checks (FR-004), full profiles, field privacy toggles, onboarding flow, account deletion (FR-012–FR-017)                                                                                           |
-| **Communities (SS-2)**                 | Admin create/edit/archive courses, browse/search courses, join/leave, "My Courses", membership posting guard                                                    | Student community requests & Admin approval notifications (FR-023)                                                                                                                                                                                     |
-| **Academic Q&A (SS-2)**                | Questions, answers, comments, answer voting (no self-vote), single accepted answer, author edit/delete, sort/filter                                             | Peer Mentor / Admin answer verification badges (FR-028), question file attachments                                                                                                                                                                     |
-| **Search & AI (SS-6)**                 | Async Gemini embeddings, `pgvector` semantic search (course/type filters), 50/day AI limit, PostgreSQL `tsvector` keyword fallback                              | Duplicate-question check while composing (FR-033), AI summaries (FR-034), auto-tagging & topic collections (FR-038, FR-049), fallback peer/group suggestions (FR-036), AI output reporting (FR-041)                                                    |
-| **Resources (SS-3)**                   | Two-step upload (<= 25 MB; PDF, DOCX, PPTX, TXT, PNG, JPEG, MP4), retry keeping metadata, private Supabase Storage, preview & signed download, edit/delete own  | Upload similarity warnings (FR-047), AI topic collections (FR-049), resource status notifications (FR-052)                                                                                                                                             |
-| **Collaboration, Safety & Engagement** | _None_                                                                                                                                                          | Study Groups & Jitsi Meet sessions (SS-4), Peer Mentorship & verification (SS-5), Socket.IO chat & notifications (SS-7), Reputation & point ledger (SS-8), AI Moderation, appeals, reports, blocking & Audit Logs (SS-9), OWASP ZAP & WCAG/SUS testing |
+| Area                                   | MVP Scope (~30% — Covered Here)                                                                                                                                | Post-MVP Scope (~70% — Deferred)                                                                                                                                                                                                                       |
+| :------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Foundation**                         | Express TS + Drizzle scaffold, PostgreSQL + `pgvector`, private Supabase Storage adapter                                                                       | Production CI/CD hardening, load testing (200 concurrent users), full deployment runbooks                                                                                                                                                              |
+| **Auth & RBAC (SS-1)**                 | Better Auth registration, login, logout, 30-min idle sessions, 5-attempt lockout, server-side RBAC (`student`, `peer_mentor`, `admin`)                         | Email verification (FR-003), password reset emails via Resend (FR-009), university affiliation checks (FR-004), full profiles, field privacy toggles, onboarding flow, account deletion (FR-012–FR-017)                                                |
+| **Communities (SS-2)**                 | Admin create/edit/archive courses, browse/search courses, join/leave, "My Courses", membership posting guard                                                   | Student community requests & Admin approval notifications (FR-023)                                                                                                                                                                                     |
+| **Academic Q&A (SS-2)**                | Questions, answers, comments, answer voting (no self-vote), single accepted answer, author edit/delete, sort/filter                                            | Peer Mentor / Admin answer verification badges (FR-028), question file attachments                                                                                                                                                                     |
+| **Search & AI (SS-6)**                 | Async Gemini embeddings, `pgvector` semantic search (course/type filters), 50/day AI limit, PostgreSQL `tsvector` keyword fallback                             | Duplicate-question check while composing (FR-033), AI summaries (FR-034), auto-tagging & topic collections (FR-038, FR-049), fallback peer/group suggestions (FR-036), AI output reporting (FR-041)                                                    |
+| **Resources (SS-3)**                   | Two-step upload (<= 25 MB; PDF, DOCX, PPTX, TXT, PNG, JPEG, MP4), retry keeping metadata, private Supabase Storage, preview & signed download, edit/delete own | Upload similarity warnings (FR-047), AI topic collections (FR-049), resource status notifications (FR-052)                                                                                                                                             |
+| **Collaboration, Safety & Engagement** | _None_                                                                                                                                                         | Study Groups & Jitsi Meet sessions (SS-4), Peer Mentorship & verification (SS-5), Socket.IO chat & notifications (SS-7), Reputation & point ledger (SS-8), AI Moderation, appeals, reports, blocking & Audit Logs (SS-9), OWASP ZAP & WCAG/SUS testing |
 
 ---
 
@@ -59,7 +59,7 @@ flowchart LR
 **Tasks:**
 
 - **Backend & Environment:**
-  - Extend `src/config/env.ts` in `educonnect-backend` to validate `BETTER_AUTH_SECRET`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_STORAGE_BUCKET`, `GEMINI_API_KEY`, and `RESEND_API_KEY`.
+  - Extend `src/config/env.ts` in `educonnect-backend` to validate `BETTER_AUTH_SECRET`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_STORAGE_BUCKET`, `GEMINI_API_KEY`, and optional `RESEND_API_KEY` (not required in production since Resend is post-MVP).
   - Verify existing Express 5 middleware (`helmet`, `cors`, JSON limits, Pino logger, centralized error handler) and Vitest test setup (`npm run check`).
 - **Database (`PostgreSQL + pgvector`):**
   - Set up a **local PostgreSQL 15+** database with the `pgvector` extension enabled (`CREATE EXTENSION IF NOT EXISTS vector`) for development, keeping `DATABASE_URL` environment-driven so it switches cleanly to **Supabase PostgreSQL** after implementation.
@@ -75,20 +75,20 @@ flowchart LR
 
 ---
 
-### Phase 2: Authentication & Server-Side RBAC (Better Auth — No Email Verification)
+### Phase 2: Authentication & Server-Side RBAC (Better Auth — No Email Verification / No Emails in MVP)
 
 **Dependencies:** Phase 1.
 
 **Tasks:**
 
 - **Better Auth Setup (`SS-1`):**
-  - Install and configure Better Auth on Express using the Drizzle/PostgreSQL adapter with email/password authentication and **`requireEmailVerification: false`** (email verification excluded completely).
+  - Install and configure Better Auth on Express using the Drizzle/PostgreSQL adapter with email/password authentication and **`requireEmailVerification: false`** (email verification and transactional emails excluded from MVP).
   - Extend the Better Auth user table with `role` (`student` | `peer_mentor` | `admin`, default `student`) and `status` (`active` | `suspended`, default `active`).
   - Enforce registration input validation (FR-001, FR-002): allow self-registration only as `student` or `peer_mentor`, require passwords >= 8 characters (NFR-14), and reject duplicate emails.
-- **Sessions, Lockout & Password Reset:**
+- **Sessions & Lockout:**
   - Configure PostgreSQL-backed sessions with a **30-minute inactivity timeout** and immediate invalidation on logout (FR-008, NFR-15).
   - Enforce login brute-force protection (**5 consecutive failed attempts -> 15-minute lockout**, generic error messages; FR-006, NFR-15) and block suspended accounts with a suspension message (FR-007).
-  - Implement forgot-password and **1-hour time-limited password reset** via Better Auth + Resend adapter (`src/integrations/email.ts`), revoking existing sessions upon reset (FR-009, NFR-15).
+  - _(Deferred to Post-MVP)_ Forgot-password and 1-hour password reset emails via Resend (FR-009, NFR-15).
 - **Server-Side RBAC & Seed:**
   - Implement Express middleware (`requireAuth`, `requireRole(...roles)`) checking active session, non-suspended status, and role permissions on 100% of protected routes (FR-011, NFR-16).
   - Add a dev/test seed script to create an initial Administrator account.
@@ -97,7 +97,7 @@ flowchart LR
 
 - Visitors can register as Student or Peer Mentor and log in immediately without any email verification step; self-registering as `admin` or with an existing email fails with clear validation errors.
 - Failed logins return generic errors and trigger a 15-minute lockout after 5 consecutive failures; suspended accounts cannot log in.
-- Logout invalidates the session immediately; idle sessions expire after 30 minutes; password reset links expire after 1 hour and invalidate prior sessions.
+- Logout invalidates the session immediately and idle sessions expire after 30 minutes.
 - Supertest integration tests confirm `401` for unauthenticated requests and `403` for unauthorized roles across protected endpoints.
 
 ---
@@ -201,7 +201,7 @@ Each phase is complete only when all of the following pass:
 1. **Automated Checks:** Unit tests for service rules and Supertest integration tests for endpoint auth, RBAC, validation, and fallback paths pass via `npm run check`.
 2. **Clean Migration Check:** All Drizzle migrations apply cleanly on an empty local PostgreSQL + `pgvector` database during development, and on Supabase PostgreSQL after implementation.
 3. **End-to-End Smoke Flow:** Verified against the Express REST API (via HTTP client / Supertest):
-   - Visitor registers (no email verification) -> logs in -> resets password -> logs out.
+   - Visitor registers (no email verification) -> logs in -> logs out.
    - Admin creates a course community -> Student searches and joins it.
    - Student asks a question, posts/votes on answers, adds a comment, and accepts an answer.
    - Student uploads a resource (<= 25 MB), retries a failed upload, previews, and downloads it.
