@@ -94,8 +94,8 @@ Tracks completion of the backend MVP defined in [implementation_plan.md](./imple
 
 ### Task 3 — Q&A Service Layer & REST API Routes
 
-- [ ] Implement stateless Q&A service layer (`src/modules/qa/qa.service.ts`) enforcing membership, thread states (`open`/`closed`/`locked`), author ownership, self-vote rejection, and single accepted answer selection
-- [ ] Implement and mount Q&A REST routers (`/api/v1/communities/:communityId/questions`, `/api/v1/questions`, `/api/v1/answers`, `/api/v1/comments`) in `src/modules/qa/qa.routes.ts` and `src/routes/index.ts`
+- [x] Implement stateless Q&A service layer (`src/modules/qa/qa.service.ts`, `src/modules/qa/answers.service.ts`, `src/modules/qa/comments.service.ts`) enforcing membership, thread states (`open`/`closed`/`locked`), author ownership, self-vote rejection, and single accepted answer selection
+- [x] Implement and mount Q&A REST routers (`/api/v1/communities/:communityId/questions`, `/api/v1/questions`, `/api/v1/answers`, `/api/v1/comments`) in `src/modules/qa/qa.routes.ts` and `src/routes/index.ts`
 
 ### Task 4 — Unit & Integration Tests, Documentation & Coverage Verification
 

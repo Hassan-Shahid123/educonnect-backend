@@ -29,6 +29,7 @@ Follow the SDS five-layer client-server modular monolith. Do **not** introduce m
 ## 3. Coding Conventions & Project Structure
 
 - **Design Style:** Procedural and functional modular design (stateless route handlers, plain service functions, and focused repository functions; avoid OOP class hierarchies outside `AppError`). Prefer simple, readable, maintainable code.
+- **File Size & Modularity:** Split files into smaller, logically separated modules (e.g., by sub-resource such as `qa`, `answers`, `comments`) whenever a file becomes overly long (roughly > 300–400 lines) or mixes multiple distinct responsibilities. Keep shared helpers minimal, preserve acyclic imports, and avoid unnecessary wrapper abstractions.
 - **DRY & Repository Layering:**
   - Keep database queries (`SELECT`, `INSERT`, `UPDATE`, `DELETE`, joins, counts, pagination) in dedicated `*.repository.ts` files and keep business rules, validation, orchestration, and domain error mapping in `*.service.ts` files.
   - Eliminate repeated code proactively: extract small, focused helpers for repeated column projections, joins, subqueries, filter predicates, pagination metadata/offset calculations, row mappers, and shared utilities (e.g., `extractPgError` in `src/utils/pg-error.ts`).

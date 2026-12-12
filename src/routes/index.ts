@@ -4,6 +4,12 @@ import {
   adminCommunitiesRouter,
   communitiesRouter,
 } from '../modules/communities/community.routes.js';
+import {
+  answersRouter,
+  commentsRouter,
+  communityQuestionsRouter,
+  questionsRouter,
+} from '../modules/qa/qa.routes.js';
 import { healthRouter } from './health.routes.js';
 
 export const apiRouter = Router();
@@ -11,7 +17,12 @@ export const apiRouter = Router();
 apiRouter.use('/health', healthRouter);
 apiRouter.use('/users', usersRouter);
 apiRouter.use('/admin/users', adminUsersRouter);
+// Mounted before /communities so communitiesRouter's requireAuth middleware does not run twice.
+apiRouter.use('/communities/:communityId/questions', communityQuestionsRouter);
 apiRouter.use('/communities', communitiesRouter);
 apiRouter.use('/admin/communities', adminCommunitiesRouter);
+apiRouter.use('/questions', questionsRouter);
+apiRouter.use('/answers', answersRouter);
+apiRouter.use('/comments', commentsRouter);
 
-// Remaining feature module routers (SS-2 Q&A, SS-3 to SS-9) will be mounted here incrementally.
+// Remaining feature module routers (SS-3 to SS-9) will be mounted here incrementally.
