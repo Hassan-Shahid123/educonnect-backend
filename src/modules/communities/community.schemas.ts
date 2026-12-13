@@ -1,14 +1,13 @@
 import { z } from 'zod';
 import {
-  DEFAULT_PAGE_SIZE,
   MAX_COMMUNITY_CODE_LENGTH,
   MAX_COMMUNITY_DESCRIPTION_LENGTH,
   MAX_COMMUNITY_NAME_LENGTH,
-  MAX_PAGE_SIZE,
   MAX_SEARCH_QUERY_LENGTH,
   MIN_COMMUNITY_CODE_LENGTH,
   MIN_COMMUNITY_NAME_LENGTH,
 } from '../../constants/limits.js';
+import { paginationQueryFields } from '../../utils/pagination.js';
 
 export const COMMUNITY_STATUS_FILTERS = ['active', 'archived', 'all'] as const;
 export type CommunityStatusFilter = (typeof COMMUNITY_STATUS_FILTERS)[number];
@@ -91,16 +90,6 @@ const searchQuerySchema = z
   )
   .transform((value) => (value.length === 0 ? undefined : value))
   .optional();
-
-const paginationQueryFields = {
-  page: z.coerce.number().int().min(1, 'Page must be at least 1.').default(1),
-  limit: z.coerce
-    .number()
-    .int()
-    .min(1, 'Limit must be at least 1.')
-    .max(MAX_PAGE_SIZE, `Limit must be ${MAX_PAGE_SIZE} or fewer.`)
-    .default(DEFAULT_PAGE_SIZE),
-};
 
 export const listCommunitiesQuerySchema = z.object({
   search: searchQuerySchema,

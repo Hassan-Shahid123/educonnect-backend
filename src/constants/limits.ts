@@ -16,3 +16,7 @@ export const MAX_COMMUNITY_DESCRIPTION_LENGTH = 2000;
 export const MAX_SEARCH_QUERY_LENGTH = 100;
 export const DEFAULT_PAGE_SIZE = 20;
 export const MAX_PAGE_SIZE = 50;
+export const MIN_POST_TITLE_LENGTH = 5;
+export const MAX_POST_TITLE_LENGTH = 200;
+export const MIN_POST_BODY_LENGTH = 1;
+export const MAX_POST_BODY_LENGTH = 20_000;

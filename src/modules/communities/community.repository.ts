@@ -1,8 +1,14 @@
 import { and, asc, count, desc, eq, ilike, or, sql, type SQL } from 'drizzle-orm';
 import { db, type DbOrTx } from '../../db/index.js';
 import { community, communityMembership, type CommunityStatus } from '../../db/schema/community.js';
-import type { PaginationMeta } from '../../utils/api-response.js';
+import {
+  buildPaginatedResult,
+  getPaginationOffset,
+  type PaginatedResult,
+} from '../../utils/pagination.js';
 import type { CommunityStatusFilter } from './community.schemas.js';
+
+export type { PaginatedResult };
 
 export interface CommunityRecord {
   id: string;
@@ -39,11 +45,6 @@ export interface CommunityContext {
 export interface CommunityMembershipState {
   community: CommunityContext;
   isMember: boolean;
-}
-
-export interface PaginatedResult<T> {
-  items: T[];
-  meta: PaginationMeta;
 }
 
 export interface ListCommunitiesOptions {
@@ -141,22 +142,6 @@ function buildCommunityFilterWhere(
   }
 
   return conditions.length > 0 ? and(...conditions) : undefined;
-}
-
-function getPaginationOffset(page: number, limit: number): number {
-  return (page - 1) * limit;
-}
-
-function buildPaginatedResult<T>(
-  items: T[],
-  page: number,
-  limit: number,
-  total: number,
-): PaginatedResult<T> {
-  return {
-    items,
-    meta: { page, limit, total },
-  };
 }
 
 function toCommunitySummary(row: CommunitySummary): CommunitySummary {

@@ -14,10 +14,10 @@ For the full 32-table target design and crow's-foot Entity Relationship Diagrams
 - **Schema Conventions (SDS Section 5):**
   - `uuid` primary keys (`defaultRandom()` / `gen_random_uuid()`) for URL-exposed entities.
   - `bigint identity` for append-only logs and queues (planned: `job`, `point_transaction`, `audit_log`).
-  - Composite primary keys for associative tables (`community_membership`, planned `answer_vote`).
+  - Composite primary keys for associative tables (`community_membership`, `answer_vote`).
   - All timestamps stored as UTC `timestamp with time zone` (`timestamptz`).
   - Fixed enumerations enforced via PostgreSQL `CHECK` constraints rather than lookup tables.
-  - Status-based retirement / soft-delete instead of hard deletes (`community.status = 'archived'`, planned `post.status = 'removed'`).
+  - Status-based retirement / soft-delete instead of hard deletes (`community.status = 'archived'`, `post.status = 'removed'`).
 
 ---
 
@@ -29,7 +29,7 @@ For the full 32-table target design and crow's-foot Entity Relationship Diagrams
   - Figure 5.3 (p. 29): [Study Groups and Communication (`SS-4`, `SS-7`)](./erd/erd-study-groups-communication.png)
   - Figure 5.4 (p. 30): [Mentorship, Reputation, and Moderation (`SS-5`, `SS-8`, `SS-9`)](./erd/erd-mentorship-reputation-moderation.png)
   - _Note:_ `EduConnect_Schema.sql` referenced in SDS Section 5 is not embedded in `SDS.pdf`. Use [SDS.pdf](./SDS.pdf) (Table 5.3, pp. 31–35) for the full 32-table target specification and `src/db/migrations/` as the authoritative SQL for implemented tables.
-- **Implemented Schema ERD (6 tables — Migrations `0000`–`0002`):**
+- **Implemented Schema ERD (8 tables — Migrations `0000`–`0004`):**
 
 ```mermaid
 erDiagram
@@ -37,6 +37,11 @@ erDiagram
     app_user ||--o{ auth_account : "has accounts (CASCADE)"
     app_user ||--o{ community_membership : "joins (RESTRICT)"
     community ||--o{ community_membership : "has members (RESTRICT)"
+    community ||--o{ post : "contains (RESTRICT)"
+    app_user ||--o{ post : "authors (RESTRICT)"
+    post ||--o{ post : "parent_id, community_id (RESTRICT)"
+    post ||--o{ answer_vote : "receives votes (RESTRICT)"
+    app_user ||--o{ answer_vote : "casts votes (RESTRICT)"
 
     app_user {
         uuid id PK
@@ -98,17 +103,41 @@ erDiagram
         uuid community_id PK,FK
         timestamptz joined_at
     }
+
+    post {
+        uuid id PK
+        text post_type
+        uuid community_id FK
+        uuid author_id FK
+        uuid parent_id FK
+        text title
+        text body
+        text status
+        text thread_state
+        timestamptz accepted_at
+        timestamptz created_at
+        timestamptz edited_at
+    }
+
+    answer_vote {
+        uuid post_id PK,FK
+        uuid user_id PK,FK
+        smallint value
+        timestamptz created_at
+    }
 ```
 
 ---
 
 ## 3. Implemented Migrations
 
-| Migration File                                       | Phase   | Status   | Summary                                                                                                                             |
-| :--------------------------------------------------- | :------ | :------- | :---------------------------------------------------------------------------------------------------------------------------------- |
-| `src/db/migrations/0000_enable_pgvector.sql`         | Phase 1 | Verified | Enables `pgvector` (`CREATE EXTENSION IF NOT EXISTS vector;`)                                                                       |
-| `src/db/migrations/0001_create_auth_tables.sql`      | Phase 2 | Verified | Creates `app_user`, `auth_session`, `auth_account`, `auth_verification`, FKs, `CHECK` constraints, and indexes                      |
-| `src/db/migrations/0002_create_community_tables.sql` | Phase 3 | Verified | Creates `community`, `community_membership`, FKs, `CHECK` constraints, partial unique index `uq_community_code`, and lookup indexes |
+| Migration File                                          | Phase   | Status   | Summary                                                                                                                                                                    |
+| :------------------------------------------------------ | :------ | :------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/db/migrations/0000_enable_pgvector.sql`            | Phase 1 | Verified | Enables `pgvector` (`CREATE EXTENSION IF NOT EXISTS vector;`)                                                                                                              |
+| `src/db/migrations/0001_create_auth_tables.sql`         | Phase 2 | Verified | Creates `app_user`, `auth_session`, `auth_account`, `auth_verification`, FKs, `CHECK` constraints, and indexes                                                             |
+| `src/db/migrations/0002_create_community_tables.sql`    | Phase 3 | Verified | Creates `community`, `community_membership`, FKs, `CHECK` constraints, partial unique index `uq_community_code`, and lookup indexes                                        |
+| `src/db/migrations/0003_create_qa_tables.sql`           | Phase 4 | Verified | Creates unified `post` and `answer_vote` tables, composite self-FK `fk_post_parent_community`, `CHECK` constraints, `ix_post_feed`, `uq_post_one_accepted`, and FK indexes |
+| `src/db/migrations/0004_create_answer_vote_trigger.sql` | Phase 4 | Verified | Adds `fn_guard_answer_vote()` and `trg_answer_vote_guard` enforcing published-answer-only and no self-voting at the DB level                                               |
 
 ---
 
@@ -191,18 +220,42 @@ Associative table linking users to joined course communities.
 
 ---
 
+### 4.3 Academic Q&A (`src/db/schema/post.ts` — Phase 4, Verified)
+
+#### `post`
+
+Unified table for course community questions, answers, comments, and (Phase 6) resource metadata.
+
+- **Columns:** `id` (`uuid` PK), `post_type` (`text`: `'question' | 'answer' | 'comment' | 'resource'`), `community_id` (`uuid` FK -> `community.id` `RESTRICT`), `author_id` (`uuid` FK -> `app_user.id` `RESTRICT`), `parent_id` (`uuid?`), `title` (`text?` 5–200 chars), `body` (`text?` <= 20,000 chars), `status` (`text` default `'published'`: `'awaiting_file' | 'published' | 'removed'`), `thread_state` (`text?`: `'open' | 'closed' | 'locked'`), `accepted_at` (`timestamptz?`), `created_at` (`timestamptz`), `edited_at` (`timestamptz?`).
+- **Constraints:**
+  - `uq_post_id_community_id` (`UNIQUE (id, community_id)`) + composite self-FK `fk_post_parent_community (parent_id, community_id) REFERENCES post(id, community_id) ON DELETE RESTRICT` (guarantees replies belong to the same community as their parent).
+  - `CHECK` constraints: `ck_post_type`, `ck_post_status`, `ck_post_not_self_parent`, `ck_post_parent_by_type`, `ck_post_title_by_type`, `ck_post_body_by_type`, `ck_post_thread_state`, `ck_post_accepted_answer_only`.
+- **Indexes:**
+  - `ix_post_feed` — partial btree on `(community_id, post_type, created_at DESC) WHERE status = 'published'`.
+  - `uq_post_one_accepted` — partial unique index on `(parent_id) WHERE post_type = 'answer' AND accepted_at IS NOT NULL AND status = 'published'`.
+  - `ix_post_parent_id` — partial btree on `(parent_id, post_type, created_at ASC) WHERE parent_id IS NOT NULL`.
+  - `ix_post_author_id` — btree on `(author_id)`.
+
+#### `answer_vote`
+
+Associative table storing at most one upvote (`1`) or downvote (`-1`) per member per answer.
+
+- **Columns:** `post_id` (`uuid` FK -> `post.id` `RESTRICT`), `user_id` (`uuid` FK -> `app_user.id` `RESTRICT`), `value` (`smallint`, `CHECK` `ck_answer_vote_value`: `IN (-1, 1)`), `created_at` (`timestamptz`).
+- **Primary Key & Index:** Composite PK `pk_answer_vote (post_id, user_id)` and FK index `ix_answer_vote_user_id (user_id)`.
+- **Trigger (`0004_create_answer_vote_trigger.sql`):** `trg_answer_vote_guard` (`BEFORE INSERT OR UPDATE`) invokes `fn_guard_answer_vote()`, rejecting votes on non-answer/unpublished posts (`ck_answer_vote_target_answer`) and self-votes (`ck_answer_vote_no_self_vote`) with SQLSTATE `23514`.
+
+---
+
 ## 5. Planned Schema (Not Yet Implemented)
 
-### MVP Phases 4–6 (`docs/implementation_plan.md`)
+### MVP Phases 5–6 (`docs/implementation_plan.md`)
 
-| Target Phase              | Table / Change        | Key Planned Columns, Constraints & Indexes                                                                                                                                                                                                                                                                                                                                       |
-| :------------------------ | :-------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Phase 4: Academic Q&A** | `post`                | Unified table for `question`, `answer`, `comment`, `resource`; `status` (`awaiting_file`, `published`, `removed` — defaults to `published` in MVP); `thread_state` (`open`, `closed`, `locked`); composite FK `(parent_id, community_id)`; `ix_post_feed` partial index (`status = 'published'`); partial unique index `uq_post_one_accepted` (one accepted answer per question) |
-| **Phase 4: Academic Q&A** | `answer_vote`         | Composite PK `(post_id, user_id)`, `value` in `{-1, 1}`, self-vote prevention                                                                                                                                                                                                                                                                                                    |
-| **Phase 5: Search & AI**  | `post` extensions     | `embedding vector(768)`, `embedding_model`, generated `search_text tsvector` (weighted `title` + `body`), partial HNSW index `ix_post_embedding_hnsw` (`vector_cosine_ops`) and partial GIN index `ix_post_search_gin` filtered to `WHERE status = 'published' AND post_type <> 'comment'`                                                                                       |
-| **Phase 5: Search & AI**  | `job`                 | `bigint identity` PK, `job_type`, `payload` (`jsonb`), `status`, `attempts`, `max_attempts`, `run_after`, `last_error`, timestamps; partial queue index `ix_job_due`                                                                                                                                                                                                             |
-| **Phase 5: Search & AI**  | `app_user` extensions | `ai_request_count` (`smallint`), `ai_count_date` (`date`) enforcing the 50 AI requests/day limit (BR-10)                                                                                                                                                                                                                                                                         |
-| **Phase 6: Resources**    | `stored_file`         | `id` (`uuid`), `owner_id`, `post_id`, unique `storage_path`, `original_name`, `mime_type` (`CHECK` permitting PDF, DOCX, PPTX, TXT, PNG, JPEG, `video/mp4`), `size_bytes <= 26214400` (25 MB), `sha256` (`char(64)`)                                                                                                                                                             |
+| Target Phase             | Table / Change        | Key Planned Columns, Constraints & Indexes                                                                                                                                                                                                                                                 |
+| :----------------------- | :-------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Phase 5: Search & AI** | `post` extensions     | `embedding vector(768)`, `embedding_model`, generated `search_text tsvector` (weighted `title` + `body`), partial HNSW index `ix_post_embedding_hnsw` (`vector_cosine_ops`) and partial GIN index `ix_post_search_gin` filtered to `WHERE status = 'published' AND post_type <> 'comment'` |
+| **Phase 5: Search & AI** | `job`                 | `bigint identity` PK, `job_type`, `payload` (`jsonb`), `status`, `attempts`, `max_attempts`, `run_after`, `last_error`, timestamps; partial queue index `ix_job_due`                                                                                                                       |
+| **Phase 5: Search & AI** | `app_user` extensions | `ai_request_count` (`smallint`), `ai_count_date` (`date`) enforcing the 50 AI requests/day limit (BR-10)                                                                                                                                                                                   |
+| **Phase 6: Resources**   | `stored_file`         | `id` (`uuid`), `owner_id`, `post_id`, unique `storage_path`, `original_name`, `mime_type` (`CHECK` permitting PDF, DOCX, PPTX, TXT, PNG, JPEG, `video/mp4`), `size_bytes <= 26214400` (25 MB), `sha256` (`char(64)`)                                                                       |
 
 ### Post-MVP (`docs/SDS.pdf` Table 5.3)
 

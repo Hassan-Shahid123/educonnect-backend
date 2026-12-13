@@ -80,11 +80,28 @@ Tracks completion of the backend MVP defined in [implementation_plan.md](./imple
 
 ## Phase 4: Academic Q&A
 
-- [ ] Add Drizzle schema and migration for unified `post` table (`ix_post_feed`, `uq_post_one_accepted`) and `answer_vote`
-- [ ] Implement question endpoints: create (`requireCommunityMember`), list per community (sort `recent` | `votes`, filter `unanswered`), thread detail, and author edit/soft-delete
-- [ ] Implement answer and comment endpoints under open questions (rejecting answers when `thread_state` is `closed` or `locked`), plus author edit/soft-delete
-- [ ] Implement voting (cast/switch/remove, reject self-voting) and single accepted answer selection by question author
-- [ ] Add unit and Supertest integration tests covering Q&A workflows, self-vote rejection, thread state rules, and accepted answer uniqueness
+### Task 1 — Branch Setup, Q&A Constants, Shared Pagination & Schema / Migrations
+
+- [x] Create feature branch `feat/phase-4-academic-qa`, add Q&A field limits (`src/constants/limits.ts`) and plain-language messages (`src/constants/messages.ts`)
+- [x] Extract shared pagination helpers (`src/utils/pagination.ts`) and refactor `communities` repository/schemas to reuse them
+- [x] Define Drizzle schema (`post` with composite FK `fk_post_parent_community`, `ix_post_feed`, `uq_post_one_accepted`, and `answer_vote` with composite PK `pk_answer_vote`) in `src/db/schema/post.ts` and re-export from `src/db/schema/index.ts`
+- [x] Generate and apply migrations `0003_create_qa_tables.sql` and `0004_create_answer_vote_trigger.sql` (`trg_answer_vote_guard`) via `drizzle-kit` and `npm run db:migrate`
+
+### Task 2 — Zod Validation Schemas & Q&A Repository Layer
+
+- [x] Implement Zod 4 request, query, and param validation schemas in `src/modules/qa/qa.schemas.ts`
+- [x] Implement dedicated repository layer (`src/modules/qa/questions/questions.repository.ts`, `src/modules/qa/answers/answers.repository.ts`, `src/modules/qa/comments/comments.repository.ts`) for paginated question feeds (`recent`/`votes`, `unanswered`), non-N+1 thread detail, post CRUD/soft-delete, atomic vote upsert/delete, and row-locked accepted-answer selection
+
+### Task 3 — Q&A Service Layer & REST API Routes
+
+- [x] Implement stateless Q&A service layer (`src/modules/qa/questions/questions.service.ts`, `src/modules/qa/answers/answers.service.ts`, `src/modules/qa/comments/comments.service.ts`) enforcing membership, thread states (`open`/`closed`/`locked`), author ownership, self-vote rejection, and single accepted answer selection
+- [x] Implement and mount Q&A REST routers (`/api/v1/communities/:communityId/questions`, `/api/v1/questions`, `/api/v1/answers`, `/api/v1/comments`) in `src/modules/qa/{questions,answers,comments}/*.routes.ts` and `src/routes/index.ts`
+
+### Task 4 — Unit & Integration Tests, Documentation & Coverage Verification
+
+- [x] Add unit tests for Q&A Zod schemas (`tests/unit/qa-schemas.test.ts`)
+- [x] Add Supertest integration tests (`tests/integration/qa.test.ts`) covering Q&A CRUD, membership/RBAC guards, sort/filter, thread state rules, voting, DB trigger self-vote protection, and accepted answer uniqueness
+- [x] Update Phase 4 documentation (`docs/progress.md`, `docs/api-specification.md`, `docs/database.md`, `docs/architecture.md`) and verify `npm run check` and `npm run test:coverage` (>= 70%)
 
 ---
 
