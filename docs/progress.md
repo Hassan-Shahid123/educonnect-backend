@@ -107,12 +107,30 @@ Tracks completion of the backend MVP defined in [implementation_plan.md](./imple
 
 ## Phase 5: Search (Gemini Embeddings, pgvector Semantic Search & Keyword Fallback)
 
-- [ ] Extend `post` schema with `embedding vector(768)`, `embedding_model`, `search_text tsvector`, partial HNSW index (`ix_post_embedding_hnsw`), and partial GIN index (`ix_post_search_gin`)
-- [ ] Add `job` table and in-process background job runner (`src/jobs/`) executing `embed_content` jobs with retries
-- [ ] Create `src/integrations/gemini.ts` (768-dim embeddings, PII-stripped content) and enqueue `embed_content` on question/answer/resource create or edit
-- [ ] Track per-user daily AI requests (`ai_request_count`, `ai_count_date`) enforcing the 50 requests/day limit
-- [ ] Implement `GET /api/v1/search` with `pgvector` cosine-similarity ranking, `communityId`/`type` filters, and automatic `tsvector` keyword fallback
-- [ ] Add unit and Supertest integration tests covering async embedding jobs, semantic search filters, quota limits, and Gemini failure fallback
+### Task 1 — Branch Setup, Dependencies, Constants & Database Schema / Migration
+
+- [x] Create feature branch `feat/phase-5-semantic-search` and install `@google/genai`
+- [x] Update `src/config/env.ts` (`GEMINI_EMBEDDING_MODEL` default `'gemini-embedding-001'`), `.env.example`, `tests/setup.ts`, `tests/unit/env.test.ts`, `src/constants/limits.ts`, and `src/constants/messages.ts`
+- [x] Extend `app_user` (`ai_request_count`, `ai_count_date`, `ck_app_user_ai_request_count`) in `src/db/schema/auth.ts`, extend `post` (`embedding vector(768)`, `embedding_model`, generated `search_text tsvector`, partial HNSW `ix_post_embedding_hnsw`, partial GIN `ix_post_search_gin`) in `src/db/schema/post.ts`, and add `job` (`bigint` identity PK, `ix_job_due`) in `src/db/schema/job.ts`
+- [x] Generate and apply migration `0005_add_search_and_jobs.sql` to dev and test databases via `drizzle-kit` and `npm run db:migrate`
+
+### Task 2 — Gemini Embeddings Adapter, Background Job Runner & Q&A Indexing Hooks
+
+- [ ] Implement `src/integrations/gemini.ts` (PII stripping, 768-dim `gemini-embedding-001` with L2 normalization, timeouts, error mapping)
+- [ ] Implement PostgreSQL-backed job queue (`src/jobs/job.repository.ts`, `src/jobs/job.runner.ts`) with `FOR UPDATE SKIP LOCKED`, exponential backoff retries, stale-lock reclamation, and graceful shutdown in `src/server.ts`
+- [ ] Implement `src/modules/search/embedding.service.ts` (`indexContent`, `handleEmbedContentJob`) and wire `indexContent` into Q&A question/answer create and edit transactions
+
+### Task 3 — Daily AI Quota, Search Repository/Service & `GET /api/v1/search` Endpoint
+
+- [ ] Implement `src/modules/search/search.schemas.ts` and atomic UTC-day AI quota tracking (`src/modules/search/ai-quota.repository.ts`, 50 requests/day limit + failure refund)
+- [ ] Implement `src/modules/search/search.repository.ts` (`pgvector` cosine similarity search and `tsvector` keyword fallback excluding removed posts, orphaned answers, and comments)
+- [ ] Implement `src/modules/search/search.service.ts` and mount `GET /api/v1/search` (`src/modules/search/search.routes.ts`, `src/routes/index.ts`)
+
+### Task 4 — Unit & Integration Tests, Documentation & Coverage Verification
+
+- [ ] Add unit tests for Gemini adapter (`tests/unit/gemini.test.ts`), job runner (`tests/unit/job-runner.test.ts`), and search schemas (`tests/unit/search-schemas.test.ts`)
+- [ ] Add Supertest integration tests (`tests/integration/search.test.ts`) covering async embeddings, semantic ranking/filters, `FR-039` exclusions, 50/day quota enforcement, and automatic keyword fallback
+- [ ] Update Phase 5 documentation (`docs/progress.md`, `docs/database.md`, `docs/api-specification.md`, `docs/architecture.md`, `docs/decisions.md`, `docs/setup.md`) and verify `npm run check` and `npm run test:coverage` (>= 70%)
 
 ---
 

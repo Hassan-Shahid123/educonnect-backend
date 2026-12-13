@@ -1,6 +1,7 @@
-import { relations, sql } from 'drizzle-orm';
+import { relations, sql, type SQL } from 'drizzle-orm';
 import {
   check,
+  customType,
   foreignKey,
   index,
   pgTable,
@@ -11,9 +12,17 @@ import {
   unique,
   uniqueIndex,
   uuid,
+  vector,
 } from 'drizzle-orm/pg-core';
+import { EMBEDDING_DIMENSIONS } from '../../constants/limits.js';
 import { appUser } from './auth.js';
 import { community } from './community.js';
+
+const tsvector = customType<{ data: string }>({
+  dataType() {
+    return 'tsvector';
+  },
+});
 
 export const POST_TYPES = ['question', 'answer', 'comment', 'resource'] as const;
 export type PostType = (typeof POST_TYPES)[number];
@@ -44,6 +53,12 @@ export const post = pgTable(
     status: text('status').$type<PostStatus>().notNull().default('published'),
     threadState: text('thread_state').$type<ThreadState>(),
     acceptedAt: timestamp('accepted_at', { withTimezone: true }),
+    embedding: vector('embedding', { dimensions: EMBEDDING_DIMENSIONS }),
+    embeddingModel: text('embedding_model'),
+    searchText: tsvector('search_text').generatedAlwaysAs(
+      (): SQL =>
+        sql`setweight(to_tsvector('english', coalesce(title, '')), 'A') || setweight(to_tsvector('english', coalesce(body, '')), 'B')`,
+    ),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     editedAt: timestamp('edited_at', { withTimezone: true }),
   },
@@ -92,6 +107,13 @@ export const post = pgTable(
       .on(table.parentId, table.postType, table.createdAt.asc())
       .where(sql`${table.parentId} IS NOT NULL`),
     index('ix_post_author_id').on(table.authorId),
+    index('ix_post_embedding_hnsw')
+      .using('hnsw', table.embedding.op('vector_cosine_ops'))
+      .with({ m: 16, ef_construction: 64 })
+      .where(sql`${table.status} = 'published' AND ${table.postType} <> 'comment'`),
+    index('ix_post_search_gin')
+      .using('gin', table.searchText)
+      .where(sql`${table.status} = 'published' AND ${table.postType} <> 'comment'`),
   ],
 );
 

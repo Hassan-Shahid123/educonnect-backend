@@ -27,6 +27,7 @@ describe('parseEnv', () => {
     expect(parsed.SUPABASE_STORAGE_BUCKET).toBe('educonnect-resources');
     expect(parsed.BETTER_AUTH_SECRET).toBeUndefined();
     expect(parsed.BETTER_AUTH_URL).toBe('http://localhost:4000');
+    expect(parsed.GEMINI_EMBEDDING_MODEL).toBe('gemini-embedding-001');
   });
 
   it('parses a complete production environment', () => {
@@ -36,7 +37,25 @@ describe('parseEnv', () => {
     expect(parsed.BETTER_AUTH_SECRET).toBe(FULL_PROD_ENV.BETTER_AUTH_SECRET);
     expect(parsed.SUPABASE_URL).toBe(FULL_PROD_ENV.SUPABASE_URL);
     expect(parsed.GEMINI_API_KEY).toBe(FULL_PROD_ENV.GEMINI_API_KEY);
+    expect(parsed.GEMINI_EMBEDDING_MODEL).toBe('gemini-embedding-001');
     expect(parsed.RESEND_API_KEY).toBe(FULL_PROD_ENV.RESEND_API_KEY);
+  });
+
+  it('accepts a custom GEMINI_EMBEDDING_MODEL and rejects an empty value', () => {
+    const parsed = parseEnv({
+      ...BASE_DEV_ENV,
+      GEMINI_EMBEDDING_MODEL: 'gemini-embedding-002',
+    });
+    expect(parsed.GEMINI_EMBEDDING_MODEL).toBe('gemini-embedding-002');
+
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    expect(() =>
+      parseEnv({
+        ...BASE_DEV_ENV,
+        GEMINI_EMBEDDING_MODEL: '',
+      }),
+    ).toThrow(/GEMINI_EMBEDDING_MODEL cannot be empty/);
+    errorSpy.mockRestore();
   });
 
   it('throws when DATABASE_URL is missing', () => {

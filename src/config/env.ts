@@ -29,6 +29,10 @@ const envSchema = z
       .optional(),
     SUPABASE_STORAGE_BUCKET: z.string().min(1).default('educonnect-resources'),
     GEMINI_API_KEY: z.string().min(1, 'GEMINI_API_KEY cannot be empty').optional(),
+    GEMINI_EMBEDDING_MODEL: z
+      .string()
+      .min(1, 'GEMINI_EMBEDDING_MODEL cannot be empty')
+      .default('gemini-embedding-001'),
     RESEND_API_KEY: z.string().min(1, 'RESEND_API_KEY cannot be empty').optional(),
   })
   .superRefine((data, ctx) => {

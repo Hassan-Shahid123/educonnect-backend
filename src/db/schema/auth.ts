@@ -2,6 +2,7 @@ import { relations, sql } from 'drizzle-orm';
 import {
   boolean,
   check,
+  date,
   index,
   pgTable,
   smallint,
@@ -32,6 +33,8 @@ export const appUser = pgTable(
     suspensionReason: text('suspension_reason'),
     failedLoginCount: smallint('failed_login_count').notNull().default(0),
     lockedUntil: timestamp('locked_until', { withTimezone: true }),
+    aiRequestCount: smallint('ai_request_count').notNull().default(0),
+    aiCountDate: date('ai_count_date'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true })
       .notNull()
@@ -42,6 +45,7 @@ export const appUser = pgTable(
     check('ck_app_user_role', sql`${table.role} IN ('student', 'peer_mentor', 'admin')`),
     check('ck_app_user_status', sql`${table.status} IN ('active', 'suspended')`),
     check('ck_app_user_failed_login_count', sql`${table.failedLoginCount} >= 0`),
+    check('ck_app_user_ai_request_count', sql`${table.aiRequestCount} >= 0`),
   ],
 );
 

@@ -30,4 +30,8 @@ export const MESSAGES = {
   QUESTION_STATE_FORBIDDEN: 'You do not have permission to change this question state.',
   ANSWER_SELF_VOTE_FORBIDDEN: 'You cannot vote on your own answer.',
   ANSWER_VOTE_NOT_FOUND: 'You have not voted on this answer.',
+  SEARCH_FALLBACK_UNAVAILABLE:
+    'Semantic search is temporarily unavailable. Showing keyword search results instead.',
+  SEARCH_FALLBACK_QUOTA_EXCEEDED:
+    'You have reached your daily limit of 50 AI-assisted requests. Showing keyword search results instead.',
 } as const;

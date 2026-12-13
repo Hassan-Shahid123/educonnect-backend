@@ -63,6 +63,7 @@ describe('parseEnv', () => {
       LOG_LEVEL: 'info',
       BETTER_AUTH_URL: 'http://localhost:4000',
       SUPABASE_STORAGE_BUCKET: 'educonnect-resources',
+      GEMINI_EMBEDDING_MODEL: 'gemini-embedding-001',
     });
   });
 

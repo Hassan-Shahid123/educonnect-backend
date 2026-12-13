@@ -31,4 +31,5 @@ process.env.SUPABASE_URL ??= 'https://test-project.supabase.co';
 process.env.SUPABASE_SERVICE_ROLE_KEY ??= 'test-supabase-service-role-key';
 process.env.SUPABASE_STORAGE_BUCKET ??= 'educonnect-resources';
 process.env.GEMINI_API_KEY ??= 'test-gemini-api-key';
+process.env.GEMINI_EMBEDDING_MODEL ??= 'gemini-embedding-001';
 process.env.RESEND_API_KEY ??= 'test-resend-api-key';
