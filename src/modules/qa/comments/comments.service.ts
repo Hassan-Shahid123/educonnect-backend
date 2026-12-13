@@ -1,22 +1,22 @@
-import { MESSAGES } from '../../constants/messages.js';
-import { db, type DbOrTx } from '../../db/index.js';
-import { notFound } from '../../utils/app-error.js';
-import { findCommentDetailById, type CommentDetail } from './comments.repository.js';
+import { MESSAGES } from '../../../constants/messages.js';
+import { db, type DbOrTx } from '../../../db/index.js';
+import { notFound } from '../../../utils/app-error.js';
+import type { CreateCommentBody, UpdateCommentBody } from '../qa.schemas.js';
 import {
   findPostContextById,
   insertPost,
   softDeletePostById,
   updatePostById,
   type PostContext,
-} from './qa.repository.js';
-import type { CreateCommentBody, UpdateCommentBody } from './qa.schemas.js';
+} from '../questions/questions.repository.js';
 import {
   assertActiveCommunityMember,
   assertPostAuthor,
   assertThreadNotLocked,
   requirePublishedParentQuestion,
   requirePublishedPost,
-} from './qa.service.js';
+} from '../questions/questions.service.js';
+import { findCommentDetailById, type CommentDetail } from './comments.repository.js';
 
 export type { CommentDetail };
 

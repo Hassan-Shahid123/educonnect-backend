@@ -1,7 +1,7 @@
 import { and, asc, eq, inArray } from 'drizzle-orm';
-import { db, type DbOrTx } from '../../db/index.js';
-import { appUser, type UserRole } from '../../db/schema/auth.js';
-import { post } from '../../db/schema/post.js';
+import { db, type DbOrTx } from '../../../db/index.js';
+import { appUser, type UserRole } from '../../../db/schema/auth.js';
+import { post } from '../../../db/schema/post.js';
 
 export interface PostAuthor {
   id: string;

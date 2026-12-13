@@ -1,19 +1,19 @@
 import { and, count, desc, eq, isNull, sql, type SQL } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
-import { db, type DbOrTx } from '../../db/index.js';
-import { appUser } from '../../db/schema/auth.js';
+import { db, type DbOrTx } from '../../../db/index.js';
+import { appUser } from '../../../db/schema/auth.js';
 import {
   answerVote,
   post,
   type PostStatus,
   type PostType,
   type ThreadState,
-} from '../../db/schema/post.js';
+} from '../../../db/schema/post.js';
 import {
   buildPaginatedResult,
   getPaginationOffset,
   type PaginatedResult,
-} from '../../utils/pagination.js';
+} from '../../../utils/pagination.js';
 import {
   clearAcceptedAnswerForQuestion,
   deleteAnswerVote,
@@ -23,7 +23,7 @@ import {
   setAnswerAccepted,
   upsertAnswerVote,
   type AnswerDetail,
-} from './answers.repository.js';
+} from '../answers/answers.repository.js';
 import {
   authorColumns,
   findCommentDetailById,
@@ -32,8 +32,8 @@ import {
   type AuthorRowFields,
   type CommentDetail,
   type PostAuthor,
-} from './comments.repository.js';
-import type { QuestionSort } from './qa.schemas.js';
+} from '../comments/comments.repository.js';
+import type { QuestionSort } from '../qa.schemas.js';
 
 export type { AnswerDetail, CommentDetail, PaginatedResult, PostAuthor };
 export {

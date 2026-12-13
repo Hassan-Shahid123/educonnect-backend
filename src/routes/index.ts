@@ -4,12 +4,10 @@ import {
   adminCommunitiesRouter,
   communitiesRouter,
 } from '../modules/communities/community.routes.js';
-import {
-  answersRouter,
-  commentsRouter,
-  communityQuestionsRouter,
-  questionsRouter,
-} from '../modules/qa/qa.routes.js';
+import { answersRouter } from '../modules/qa/answers/answers.routes.js';
+import { commentsRouter } from '../modules/qa/comments/comments.routes.js';
+import { communityQuestionsRouter } from '../modules/qa/questions/community-questions.routes.js';
+import { questionsRouter } from '../modules/qa/questions/questions.routes.js';
 import { healthRouter } from './health.routes.js';
 
 export const apiRouter = Router();

@@ -1,10 +1,11 @@
-import { MESSAGES } from '../../constants/messages.js';
-import { db, type DbOrTx } from '../../db/index.js';
-import type { UserRole } from '../../db/schema/auth.js';
-import type { PostType, ThreadState } from '../../db/schema/post.js';
-import { conflict, forbidden, notFound } from '../../utils/app-error.js';
-import { getCommunityMembershipState } from '../communities/community.service.js';
-import type { PostAuthor } from './comments.repository.js';
+import { MESSAGES } from '../../../constants/messages.js';
+import { db, type DbOrTx } from '../../../db/index.js';
+import type { UserRole } from '../../../db/schema/auth.js';
+import type { PostType, ThreadState } from '../../../db/schema/post.js';
+import { conflict, forbidden, notFound } from '../../../utils/app-error.js';
+import { getCommunityMembershipState } from '../../communities/community.service.js';
+import type { PostAuthor } from '../comments/comments.repository.js';
+import type { CreateQuestionBody, UpdateQuestionBody } from '../qa.schemas.js';
 import {
   findPaginatedCommunityQuestions,
   findPostContextById,
@@ -19,8 +20,7 @@ import {
   type QuestionSummary,
   type QuestionThreadDetail,
   type UpdatePostValues,
-} from './qa.repository.js';
-import type { CreateQuestionBody, UpdateQuestionBody } from './qa.schemas.js';
+} from './questions.repository.js';
 
 export type {
   ListCommunityQuestionsOptions,

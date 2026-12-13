@@ -282,7 +282,7 @@ Idempotently archives a community (`status = 'archived'`).
 
 ## 5. Implemented Endpoints (Verified — Phase 4)
 
-> **Status:** Implemented and verified on branch `feat/phase-4-academic-qa` (`src/modules/qa/qa.routes.ts`, mounted in `src/routes/index.ts`) with unit and Supertest integration tests (`tests/unit/qa-schemas.test.ts`, `tests/integration/qa.test.ts`).
+> **Status:** Implemented and verified on branch `feat/phase-4-academic-qa` (`src/modules/qa/{questions,answers,comments}/*.routes.ts`, mounted in `src/routes/index.ts`) with unit and Supertest integration tests (`tests/unit/qa-schemas.test.ts`, `tests/integration/qa.test.ts`).
 
 All routes require `requireAuth`. Posting questions, answers, comments, and casting/switching votes additionally require active membership in an **active** course community (`FR-022`, `BR-2`).
 

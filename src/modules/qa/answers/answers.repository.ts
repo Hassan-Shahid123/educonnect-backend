@@ -1,8 +1,8 @@
 import { and, asc, desc, eq, isNotNull, sql, type SQL } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
-import { db, type DbOrTx } from '../../db/index.js';
-import { appUser } from '../../db/schema/auth.js';
-import { answerVote, post, type VoteValue } from '../../db/schema/post.js';
+import { db, type DbOrTx } from '../../../db/index.js';
+import { appUser } from '../../../db/schema/auth.js';
+import { answerVote, post, type VoteValue } from '../../../db/schema/post.js';
 import {
   authorColumns,
   findPublishedCommentsByParentIds,
@@ -10,7 +10,7 @@ import {
   type AuthorRowFields,
   type CommentDetail,
   type PostAuthor,
-} from './comments.repository.js';
+} from '../comments/comments.repository.js';
 
 export interface AnswerDetail {
   id: string;

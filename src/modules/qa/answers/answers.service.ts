@@ -1,8 +1,23 @@
-import { MESSAGES } from '../../constants/messages.js';
-import { db, type DbOrTx } from '../../db/index.js';
-import type { VoteValue } from '../../db/schema/post.js';
-import { conflict, forbidden, notFound } from '../../utils/app-error.js';
-import { extractPgError } from '../../utils/pg-error.js';
+import { MESSAGES } from '../../../constants/messages.js';
+import { db, type DbOrTx } from '../../../db/index.js';
+import type { VoteValue } from '../../../db/schema/post.js';
+import { conflict, forbidden, notFound } from '../../../utils/app-error.js';
+import { extractPgError } from '../../../utils/pg-error.js';
+import type { CreateAnswerBody, UpdateAnswerBody } from '../qa.schemas.js';
+import {
+  findPostContextById,
+  insertPost,
+  lockQuestionForUpdate,
+  softDeletePostById,
+  updatePostById,
+} from '../questions/questions.repository.js';
+import {
+  assertActiveCommunityMember,
+  assertPostAuthor,
+  assertThreadNotLocked,
+  requirePublishedParentQuestion,
+  requirePublishedPost,
+} from '../questions/questions.service.js';
 import {
   clearAcceptedAnswerForQuestion,
   deleteAnswerVote,
@@ -12,21 +27,6 @@ import {
   upsertAnswerVote,
   type AnswerDetail,
 } from './answers.repository.js';
-import {
-  findPostContextById,
-  insertPost,
-  lockQuestionForUpdate,
-  softDeletePostById,
-  updatePostById,
-} from './qa.repository.js';
-import type { CreateAnswerBody, UpdateAnswerBody } from './qa.schemas.js';
-import {
-  assertActiveCommunityMember,
-  assertPostAuthor,
-  assertThreadNotLocked,
-  requirePublishedParentQuestion,
-  requirePublishedPost,
-} from './qa.service.js';
 
 export type { AnswerDetail };
 

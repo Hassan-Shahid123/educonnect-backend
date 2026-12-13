@@ -90,12 +90,12 @@ Tracks completion of the backend MVP defined in [implementation_plan.md](./imple
 ### Task 2 — Zod Validation Schemas & Q&A Repository Layer
 
 - [x] Implement Zod 4 request, query, and param validation schemas in `src/modules/qa/qa.schemas.ts`
-- [x] Implement dedicated repository layer (`src/modules/qa/qa.repository.ts`, `src/modules/qa/answers.repository.ts`, `src/modules/qa/comments.repository.ts`) for paginated question feeds (`recent`/`votes`, `unanswered`), non-N+1 thread detail, post CRUD/soft-delete, atomic vote upsert/delete, and row-locked accepted-answer selection
+- [x] Implement dedicated repository layer (`src/modules/qa/questions/questions.repository.ts`, `src/modules/qa/answers/answers.repository.ts`, `src/modules/qa/comments/comments.repository.ts`) for paginated question feeds (`recent`/`votes`, `unanswered`), non-N+1 thread detail, post CRUD/soft-delete, atomic vote upsert/delete, and row-locked accepted-answer selection
 
 ### Task 3 — Q&A Service Layer & REST API Routes
 
-- [x] Implement stateless Q&A service layer (`src/modules/qa/qa.service.ts`, `src/modules/qa/answers.service.ts`, `src/modules/qa/comments.service.ts`) enforcing membership, thread states (`open`/`closed`/`locked`), author ownership, self-vote rejection, and single accepted answer selection
-- [x] Implement and mount Q&A REST routers (`/api/v1/communities/:communityId/questions`, `/api/v1/questions`, `/api/v1/answers`, `/api/v1/comments`) in `src/modules/qa/qa.routes.ts` and `src/routes/index.ts`
+- [x] Implement stateless Q&A service layer (`src/modules/qa/questions/questions.service.ts`, `src/modules/qa/answers/answers.service.ts`, `src/modules/qa/comments/comments.service.ts`) enforcing membership, thread states (`open`/`closed`/`locked`), author ownership, self-vote rejection, and single accepted answer selection
+- [x] Implement and mount Q&A REST routers (`/api/v1/communities/:communityId/questions`, `/api/v1/questions`, `/api/v1/answers`, `/api/v1/comments`) in `src/modules/qa/{questions,answers,comments}/*.routes.ts` and `src/routes/index.ts`
 
 ### Task 4 — Unit & Integration Tests, Documentation & Coverage Verification
 
