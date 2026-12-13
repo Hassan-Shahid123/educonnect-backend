@@ -280,11 +280,66 @@ Idempotently archives a community (`status = 'archived'`).
 
 ---
 
-## 5. Planned Endpoints (Not Yet Implemented)
+## 5. Implemented Endpoints (Verified — Phase 4)
+
+> **Status:** Implemented and verified on branch `feat/phase-4-academic-qa` (`src/modules/qa/qa.routes.ts`, mounted in `src/routes/index.ts`) with unit and Supertest integration tests (`tests/unit/qa-schemas.test.ts`, `tests/integration/qa.test.ts`).
+
+All routes require `requireAuth`. Posting questions, answers, comments, and casting/switching votes additionally require active membership in an **active** course community (`FR-022`, `BR-2`).
+
+### 5.1 Community Question Endpoints (`/api/v1/communities/:communityId/questions`)
+
+#### `POST /api/v1/communities/:communityId/questions`
+
+Creates a new published, open question (`FR-025`).
+
+- **Guards:** `requireAuth`, `requireCommunityMember`
+- **Request Body (`createQuestionBodySchema`):**
+  - `title` (required `string`, trimmed, `5`–`200` chars)
+  - `body` (required `string`, trimmed, `1`–`20,000` chars)
+- **Response (`201`):** `QuestionSummary` (`id`, `communityId`, `title`, `body`, `status`, `threadState`, `createdAt`, `editedAt`, `isEdited`, `author: { id, name, role }`, `answerCount`, `voteScore`, `hasAcceptedAnswer`).
+- **Errors:** `400 VALIDATION_ERROR` / `BAD_REQUEST`, `401`, `403` (non-member or archived community), `404`.
+
+#### `GET /api/v1/communities/:communityId/questions`
+
+Lists published questions in a course community (`FR-030`).
+
+- **Query Params (`listQuestionsQuerySchema`):**
+  - `sort` (optional `'recent' | 'votes'`, default `'recent'`; `'votes'` ranks by aggregate vote score across each question's published answers with `createdAt DESC` tie-breaker)
+  - `unanswered` (optional `'true' | 'false'`, default `false`; filters to questions with 0 published answers)
+  - `page` (default `1`), `limit` (`1`–`50`, default `20`)
+- **Response (`200`):** Paginated `QuestionSummary[]` + `meta: { page, limit, total }`.
+- **Errors:** `400 VALIDATION_ERROR`, `401`, `404` (community not found).
+
+### 5.2 Question Thread Endpoints (`/api/v1/questions`)
+
+- **`GET /api/v1/questions/:questionId`** — Returns `QuestionThreadDetail` (`QuestionSummary` + chronological `comments` + `answers` ordered by accepted first, `voteScore DESC`, `createdAt ASC`, each including `voteScore`, `userVote`, `isAccepted`, `isEdited`, and `comments`). (`200`, `404`)
+- **`PATCH /api/v1/questions/:questionId`** — Author-only edit (`title` and/or `body`); sets `editedAt` and `isEdited: true`. Rejects `locked` threads (`409`). (`200`, `400`, `403`, `404`, `409`)
+- **`DELETE /api/v1/questions/:questionId`** — Author-only soft-delete (`status = 'removed'`). (`204`, `403`, `404`)
+- **`PATCH /api/v1/questions/:questionId/state`** — Updates `threadState` (`'open' | 'closed' | 'locked'`, `FR-026`). Admins may set any state; question authors may toggle between `'open'` and `'closed'` unless locked. (`200`, `400`, `403`, `404`)
+- **`POST /api/v1/questions/:questionId/answers`** — Active member posts an answer (`body` `1`–`20,000` chars) under an `'open'` question; rejects `'closed'` or `'locked'` threads with `409`. (`201`, `400`, `403`, `404`, `409`)
+- **`POST /api/v1/questions/:questionId/comments`** — Active member posts a comment (`body` `1`–`20,000` chars) on a non-locked question (`'closed'` still permits comments). (`201`, `400`, `403`, `404`, `409`)
+- **`PUT /api/v1/questions/:questionId/accepted-answer`** — Question author marks or atomically switches the single accepted answer (`{ answerId }`, `FR-027`). Rejects `locked` threads (`409`) and cross-question answers (`404`). (`200`, `400`, `403`, `404`, `409`)
+- **`DELETE /api/v1/questions/:questionId/accepted-answer`** — Question author idempotently clears the accepted answer. (`204`, `403`, `404`, `409`)
+
+### 5.3 Answer Endpoints (`/api/v1/answers`)
+
+- **`PATCH /api/v1/answers/:answerId`** — Author-only edit (`body` `1`–`20,000` chars); sets `editedAt`. Rejects when parent question is `locked` (`409`). (`200`, `400`, `403`, `404`, `409`)
+- **`DELETE /api/v1/answers/:answerId`** — Author-only soft-delete (`status = 'removed'`, clears `acceptedAt`). (`204`, `403`, `404`)
+- **`POST /api/v1/answers/:answerId/comments`** — Active member posts a comment on a published answer under a non-locked question. (`201`, `400`, `403`, `404`, `409`)
+- **`PUT /api/v1/answers/:answerId/vote`** — Active member casts or switches vote (`{ value: 1 | -1 }`, `FR-029`, `BR-3`); rejects self-voting (`403`). Returns `{ answerId, voteScore, userVote }`. (`200`, `400`, `403`, `404`)
+- **`DELETE /api/v1/answers/:answerId/vote`** — Removes caller's vote on an answer and returns `{ answerId, voteScore, userVote: null }`, or `404` if no vote existed. (`200`, `404`)
+
+### 5.4 Comment Endpoints (`/api/v1/comments`)
+
+- **`PATCH /api/v1/comments/:commentId`** — Author-only edit (`body` `1`–`20,000` chars); sets `editedAt`. Rejects when root question is `locked` (`409`). (`200`, `400`, `403`, `404`, `409`)
+- **`DELETE /api/v1/comments/:commentId`** — Author-only soft-delete (`status = 'removed'`). (`204`, `403`, `404`)
+
+---
+
+## 6. Planned Endpoints (Not Yet Implemented)
 
 | Target Phase / Scope | Route Area                             | Planned Functionality                                                                                                                                                                | Reference                                                                                                                      |
 | :------------------- | :------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------- |
-| **MVP Phase 4**      | Academic Q&A (`SS-2`)                  | Create/list/detail/edit/soft-delete questions, answers, and comments; answer voting (no self-vote); single accepted answer                                                           | [implementation_plan.md](./implementation_plan.md#phase-4-academic-qa)                                                         |
 | **MVP Phase 5**      | Search (`SS-6`)                        | `GET /api/v1/search` with `communityId` & `type` filters, `pgvector` semantic ranking, 50/day AI quota, automatic `tsvector` keyword fallback                                        | [implementation_plan.md](./implementation_plan.md#phase-5-search-gemini-embeddings-pgvector-semantic-search--keyword-fallback) |
 | **MVP Phase 6**      | Academic Resources (`SS-3`)            | Two-step upload (metadata + multipart <= 25 MB), retry preserving metadata, list/filter resources, edit/soft-delete own, short-lived signed preview/download URLs                    | [implementation_plan.md](./implementation_plan.md#phase-6-academic-resources)                                                  |
 | **Post-MVP**         | `SS-4`, `SS-5`, `SS-7`, `SS-8`, `SS-9` | Study groups & Jitsi sessions, mentorship & ratings, Socket.IO real-time chat & notifications, reputation & point rules, AI moderation queue, appeals, reports, blocking, audit logs | [SDS.pdf](./SDS.pdf) Table 5.5 (pp. 36–37)                                                                                     |

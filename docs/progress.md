@@ -99,9 +99,9 @@ Tracks completion of the backend MVP defined in [implementation_plan.md](./imple
 
 ### Task 4 — Unit & Integration Tests, Documentation & Coverage Verification
 
-- [ ] Add unit tests for Q&A Zod schemas (`tests/unit/qa-schemas.test.ts`)
-- [ ] Add Supertest integration tests (`tests/integration/qa.test.ts`) covering Q&A CRUD, membership/RBAC guards, sort/filter, thread state rules, voting, DB trigger self-vote protection, and accepted answer uniqueness
-- [ ] Update Phase 4 documentation (`docs/progress.md`, `docs/api-specification.md`, `docs/database.md`, `docs/architecture.md`) and verify `npm run check` and `npm run test:coverage` (>= 70%)
+- [x] Add unit tests for Q&A Zod schemas (`tests/unit/qa-schemas.test.ts`)
+- [x] Add Supertest integration tests (`tests/integration/qa.test.ts`) covering Q&A CRUD, membership/RBAC guards, sort/filter, thread state rules, voting, DB trigger self-vote protection, and accepted answer uniqueness
+- [x] Update Phase 4 documentation (`docs/progress.md`, `docs/api-specification.md`, `docs/database.md`, `docs/architecture.md`) and verify `npm run check` and `npm run test:coverage` (>= 70%)
 
 ---
 
