@@ -14,11 +14,11 @@ const MISSING_UUID = '11111111-1111-4111-8111-111111111111';
 
 describe('Phase 4: Academic Q&A Integration', () => {
   beforeEach(async () => {
-    await db.execute(sql`TRUNCATE TABLE answer_vote, post, community, app_user CASCADE`);
+    await db.execute(sql`TRUNCATE TABLE job, answer_vote, post, community, app_user CASCADE`);
   });
 
   afterAll(async () => {
-    await db.execute(sql`TRUNCATE TABLE answer_vote, post, community, app_user CASCADE`);
+    await db.execute(sql`TRUNCATE TABLE job, answer_vote, post, community, app_user CASCADE`);
     await closeDb();
   });
 

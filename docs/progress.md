@@ -116,9 +116,9 @@ Tracks completion of the backend MVP defined in [implementation_plan.md](./imple
 
 ### Task 2 — Gemini Embeddings Adapter, Background Job Runner & Q&A Indexing Hooks
 
-- [ ] Implement `src/integrations/gemini.ts` (PII stripping, 768-dim `gemini-embedding-001` with L2 normalization, timeouts, error mapping)
-- [ ] Implement PostgreSQL-backed job queue (`src/jobs/job.repository.ts`, `src/jobs/job.runner.ts`) with `FOR UPDATE SKIP LOCKED`, exponential backoff retries, stale-lock reclamation, and graceful shutdown in `src/server.ts`
-- [ ] Implement `src/modules/search/embedding.service.ts` (`indexContent`, `handleEmbedContentJob`) and wire `indexContent` into Q&A question/answer create and edit transactions
+- [x] Implement `src/integrations/gemini.ts` (PII stripping, 768-dim `gemini-embedding-001` with L2 normalization, timeouts, error mapping)
+- [x] Implement PostgreSQL-backed job queue (`src/jobs/job.repository.ts`, `src/jobs/job.runner.ts`) with `FOR UPDATE SKIP LOCKED`, exponential backoff retries, stale-lock reclamation, and graceful shutdown in `src/server.ts`
+- [x] Implement `src/modules/search/embedding.service.ts` (`indexContent`, `handleEmbedContentJob`) and wire `indexContent` into Q&A question/answer create and edit transactions
 
 ### Task 3 — Daily AI Quota, Search Repository/Service & `GET /api/v1/search` Endpoint
 

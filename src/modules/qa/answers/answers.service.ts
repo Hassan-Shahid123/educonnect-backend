@@ -3,6 +3,7 @@ import { db, type DbOrTx } from '../../../db/index.js';
 import type { VoteValue } from '../../../db/schema/post.js';
 import { conflict, forbidden, notFound } from '../../../utils/app-error.js';
 import { extractPgError } from '../../../utils/pg-error.js';
+import { indexContent } from '../../search/embedding.service.js';
 import type { CreateAnswerBody, UpdateAnswerBody } from '../qa.schemas.js';
 import {
   findPostContextById,
@@ -61,28 +62,37 @@ export async function createAnswer(
     throw conflict(MESSAGES.QUESTION_NOT_OPEN);
   }
 
-  const created = await insertPost(
-    {
-      postType: 'answer',
-      communityId: question.communityId,
-      authorId,
-      parentId: questionId,
-      title: null,
-      body: input.body,
-      status: 'published',
-      threadState: null,
-    },
-    executor,
-  );
-  if (!created) {
-    throw new Error('Failed to create answer.');
-  }
+  const writeAndIndex = async (tx: DbOrTx): Promise<AnswerDetail> => {
+    const created = await insertPost(
+      {
+        postType: 'answer',
+        communityId: question.communityId,
+        authorId,
+        parentId: questionId,
+        title: null,
+        body: input.body,
+        status: 'published',
+        threadState: null,
+      },
+      tx,
+    );
+    if (!created) {
+      throw new Error('Failed to create answer.');
+    }
 
-  const detail = await findAnswerDetailById(created.id, authorId, executor);
-  if (!detail) {
-    throw new Error('Failed to load created answer.');
+    await indexContent(created.id, tx);
+
+    const detail = await findAnswerDetailById(created.id, authorId, tx);
+    if (!detail) {
+      throw new Error('Failed to load created answer.');
+    }
+    return detail;
+  };
+
+  if (executor === db) {
+    return db.transaction((tx) => writeAndIndex(tx));
   }
-  return detail;
+  return writeAndIndex(executor);
 }
 
 /** Allows the answer author to edit their own answer when the parent question is not locked (FR-030). */
@@ -106,13 +116,21 @@ export async function updateAnswer(
   assertPostAuthor(answer, actorUserId);
   assertThreadNotLocked(question);
 
-  await updatePostById(answerId, { body: input.body, editedAt: new Date() }, executor);
+  const updateAndIndex = async (tx: DbOrTx): Promise<AnswerDetail> => {
+    await updatePostById(answerId, { body: input.body, editedAt: new Date() }, tx);
+    await indexContent(answerId, tx);
 
-  const detail = await findAnswerDetailById(answerId, actorUserId, executor);
-  if (!detail) {
-    throw notFound(MESSAGES.ANSWER_NOT_FOUND);
+    const detail = await findAnswerDetailById(answerId, actorUserId, tx);
+    if (!detail) {
+      throw notFound(MESSAGES.ANSWER_NOT_FOUND);
+    }
+    return detail;
+  };
+
+  if (executor === db) {
+    return db.transaction((tx) => updateAndIndex(tx));
   }
-  return detail;
+  return updateAndIndex(executor);
 }
 
 /** Allows the answer author to soft-delete their own answer and clear its accepted state (FR-030). */

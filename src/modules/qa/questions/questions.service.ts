@@ -4,6 +4,7 @@ import type { UserRole } from '../../../db/schema/auth.js';
 import type { PostType, ThreadState } from '../../../db/schema/post.js';
 import { conflict, forbidden, notFound } from '../../../utils/app-error.js';
 import { getCommunityMembershipState } from '../../communities/community.service.js';
+import { indexContent } from '../../search/embedding.service.js';
 import type { PostAuthor } from '../comments/comments.repository.js';
 import type { CreateQuestionBody, UpdateQuestionBody } from '../qa.schemas.js';
 import {
@@ -93,6 +94,13 @@ export function assertThreadNotLocked(question: PostContext): void {
   }
 }
 
+function runInTx<T>(executor: DbOrTx, fn: (tx: DbOrTx) => Promise<T>): Promise<T> {
+  if (executor === db) {
+    return db.transaction((tx) => fn(tx));
+  }
+  return fn(executor);
+}
+
 /** Creates a published open question in an active community (FR-025). */
 export async function createQuestion(
   communityId: string,
@@ -100,28 +108,32 @@ export async function createQuestion(
   input: CreateQuestionBody,
   executor: DbOrTx = db,
 ): Promise<QuestionSummary> {
-  const created = await insertPost(
-    {
-      postType: 'question',
-      communityId,
-      authorId,
-      parentId: null,
-      title: input.title,
-      body: input.body,
-      status: 'published',
-      threadState: 'open',
-    },
-    executor,
-  );
-  if (!created) {
-    throw new Error('Failed to create question.');
-  }
+  return runInTx(executor, async (tx) => {
+    const created = await insertPost(
+      {
+        postType: 'question',
+        communityId,
+        authorId,
+        parentId: null,
+        title: input.title,
+        body: input.body,
+        status: 'published',
+        threadState: 'open',
+      },
+      tx,
+    );
+    if (!created) {
+      throw new Error('Failed to create question.');
+    }
 
-  const summary = await findQuestionSummaryById(created.id, executor);
-  if (!summary) {
-    throw new Error('Failed to load created question.');
-  }
-  return summary;
+    await indexContent(created.id, tx);
+
+    const summary = await findQuestionSummaryById(created.id, tx);
+    if (!summary) {
+      throw new Error('Failed to load created question.');
+    }
+    return summary;
+  });
 }
 
 /** Lists paginated published questions in a community with sort and unanswered filter (FR-030). */
@@ -176,13 +188,16 @@ export async function updateQuestion(
     updates.body = input.body;
   }
 
-  await updatePostById(questionId, updates, executor);
+  return runInTx(executor, async (tx) => {
+    await updatePostById(questionId, updates, tx);
+    await indexContent(questionId, tx);
 
-  const summary = await findQuestionSummaryById(questionId, executor);
-  if (!summary) {
-    throw notFound(MESSAGES.QUESTION_NOT_FOUND);
-  }
-  return summary;
+    const summary = await findQuestionSummaryById(questionId, tx);
+    if (!summary) {
+      throw notFound(MESSAGES.QUESTION_NOT_FOUND);
+    }
+    return summary;
+  });
 }
 
 /** Allows the question author to soft-delete their own question (`status = 'removed'`, FR-030). */
