@@ -8,6 +8,7 @@ import { answersRouter } from '../modules/qa/answers/answers.routes.js';
 import { commentsRouter } from '../modules/qa/comments/comments.routes.js';
 import { communityQuestionsRouter } from '../modules/qa/questions/community-questions.routes.js';
 import { questionsRouter } from '../modules/qa/questions/questions.routes.js';
+import { searchRouter } from '../modules/search/search.routes.js';
 import { healthRouter } from './health.routes.js';
 
 export const apiRouter = Router();
@@ -22,5 +23,6 @@ apiRouter.use('/admin/communities', adminCommunitiesRouter);
 apiRouter.use('/questions', questionsRouter);
 apiRouter.use('/answers', answersRouter);
 apiRouter.use('/comments', commentsRouter);
+apiRouter.use('/search', searchRouter);
 
 // Remaining feature module routers (SS-3 to SS-9) will be mounted here incrementally.

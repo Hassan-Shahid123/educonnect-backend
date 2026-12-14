@@ -122,9 +122,9 @@ Tracks completion of the backend MVP defined in [implementation_plan.md](./imple
 
 ### Task 3 — Daily AI Quota, Search Repository/Service & `GET /api/v1/search` Endpoint
 
-- [ ] Implement `src/modules/search/search.schemas.ts` and atomic UTC-day AI quota tracking (`src/modules/search/ai-quota.repository.ts`, 50 requests/day limit + failure refund)
-- [ ] Implement `src/modules/search/search.repository.ts` (`pgvector` cosine similarity search and `tsvector` keyword fallback excluding removed posts, orphaned answers, and comments)
-- [ ] Implement `src/modules/search/search.service.ts` and mount `GET /api/v1/search` (`src/modules/search/search.routes.ts`, `src/routes/index.ts`)
+- [x] Implement `src/modules/search/search.schemas.ts` and atomic UTC-day AI quota tracking (`src/modules/search/ai-quota.repository.ts`, 50 requests/day limit + failure refund)
+- [x] Implement `src/modules/search/search.repository.ts` (`pgvector` cosine similarity search and `tsvector` keyword fallback excluding removed posts, orphaned answers, and comments)
+- [x] Implement `src/modules/search/search.service.ts` and mount `GET /api/v1/search` (`src/modules/search/search.routes.ts`, `src/routes/index.ts`)
 
 ### Task 4 — Unit & Integration Tests, Documentation & Coverage Verification
 
