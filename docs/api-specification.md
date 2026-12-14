@@ -336,10 +336,60 @@ Lists published questions in a course community (`FR-030`).
 
 ---
 
-## 6. Planned Endpoints (Not Yet Implemented)
+## 6. Implemented Endpoints (Verified — Phase 5)
 
-| Target Phase / Scope | Route Area                             | Planned Functionality                                                                                                                                                                | Reference                                                                                                                      |
-| :------------------- | :------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------- |
-| **MVP Phase 5**      | Search (`SS-6`)                        | `GET /api/v1/search` with `communityId` & `type` filters, `pgvector` semantic ranking, 50/day AI quota, automatic `tsvector` keyword fallback                                        | [implementation_plan.md](./implementation_plan.md#phase-5-search-gemini-embeddings-pgvector-semantic-search--keyword-fallback) |
-| **MVP Phase 6**      | Academic Resources (`SS-3`)            | Two-step upload (metadata + multipart <= 25 MB), retry preserving metadata, list/filter resources, edit/soft-delete own, short-lived signed preview/download URLs                    | [implementation_plan.md](./implementation_plan.md#phase-6-academic-resources)                                                  |
-| **Post-MVP**         | `SS-4`, `SS-5`, `SS-7`, `SS-8`, `SS-9` | Study groups & Jitsi sessions, mentorship & ratings, Socket.IO real-time chat & notifications, reputation & point rules, AI moderation queue, appeals, reports, blocking, audit logs | [SDS.pdf](./SDS.pdf) Table 5.5 (pp. 36–37)                                                                                     |
+> **Status:** Implemented and verified on branch `feat/phase-5-semantic-search` (`src/modules/search/search.routes.ts`, mounted at `/api/v1/search` in `src/routes/index.ts`) with unit and Supertest integration tests (`tests/unit/{gemini,job-runner,search-schemas}.test.ts`, `tests/integration/search.test.ts`).
+
+### 6.1 Search Endpoint (`/api/v1/search`)
+
+#### `GET /api/v1/search`
+
+Searches published questions, answers, and resources using `pgvector` cosine similarity (`FR-032`), transparently falling back to PostgreSQL `tsvector` keyword search when Gemini is unavailable or the caller reaches the 50 AI requests/day limit (`FR-040`, `BR-10`). Removed posts, orphaned answers under removed questions, `awaiting_file` resources, and comments are always excluded (`FR-039`).
+
+- **Auth:** `requireAuth` (any active authenticated role)
+- **Query Params (`searchQuerySchema`):**
+  - `q` (required `string`, trimmed, `2`–`300` chars)
+  - `communityId` (optional `uuid`; returns `404` if the community does not exist)
+  - `type` (optional `'question' | 'answer' | 'resource'`; `'comment'` rejected with `400`)
+  - `page` (optional `int >= 1`, default `1`)
+  - `limit` (optional `int 1–50`, default `20`)
+- **Response (`200`):**
+  ```json
+  {
+    "success": true,
+    "data": {
+      "query": "AVL tree rotations",
+      "mode": "semantic",
+      "fallbackReason": null,
+      "notice": null,
+      "aiQuota": { "limit": 50, "used": 1, "remaining": 49 },
+      "items": [
+        {
+          "id": "uuid",
+          "postType": "question",
+          "community": { "id": "uuid", "code": "CS-201", "name": "Data Structures & Algorithms" },
+          "author": { "id": "uuid", "name": "Alice Author", "role": "student" },
+          "parentId": null,
+          "parentTitle": null,
+          "title": "How do AVL tree rotations work?",
+          "snippet": "AVL tree rotation guide...",
+          "score": 0.9812,
+          "createdAt": "2026-12-14T10:00:00.000Z",
+          "editedAt": null
+        }
+      ]
+    },
+    "meta": { "page": 1, "limit": 20, "total": 1 }
+  }
+  ```
+  - When fallback occurs: `mode` is `'keyword_fallback'`, `fallbackReason` is `'ai_unavailable'` or `'quota_exceeded'`, and `notice` contains a plain-language explanation (`NFR-45`). Provider outages do not consume (or refund) the caller's daily quota.
+- **Errors:** `400 VALIDATION_ERROR`, `401 UNAUTHORIZED`, `404 NOT_FOUND` (missing `communityId`).
+
+---
+
+## 7. Planned Endpoints (Not Yet Implemented)
+
+| Target Phase / Scope | Route Area                             | Planned Functionality                                                                                                                                                                | Reference                                                                     |
+| :------------------- | :------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :---------------------------------------------------------------------------- |
+| **MVP Phase 6**      | Academic Resources (`SS-3`)            | Two-step upload (metadata + multipart <= 25 MB), retry preserving metadata, list/filter resources, edit/soft-delete own, short-lived signed preview/download URLs                    | [implementation_plan.md](./implementation_plan.md#phase-6-academic-resources) |
+| **Post-MVP**         | `SS-4`, `SS-5`, `SS-7`, `SS-8`, `SS-9` | Study groups & Jitsi sessions, mentorship & ratings, Socket.IO real-time chat & notifications, reputation & point rules, AI moderation queue, appeals, reports, blocking, audit logs | [SDS.pdf](./SDS.pdf) Table 5.5 (pp. 36–37)                                    |

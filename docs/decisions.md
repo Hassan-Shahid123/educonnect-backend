@@ -84,3 +84,11 @@ This log records the key architectural and implementation decisions made in `edu
 - **Status:** Accepted & Implemented (`tsconfig.json`, `eslint.config.mjs`, `.oxfmtrc.json`, `vitest.config.ts`)
 - **Decision:** Enforce `strict: true`, `noUncheckedIndexedAccess: true`, `moduleResolution: "NodeNext"` (requiring `.js` extensions on relative TS imports), `@typescript-eslint/consistent-type-imports`, `oxfmt`, and a 70% V8 coverage threshold across lines, functions, branches, and statements via `npm run check` / `npm run test:coverage`.
 - **Reasoning:** Catches indexing and module-resolution defects at compile time, maintains consistent formatting with minimal tooling overhead, and enforces SRS quality target NFR-25.
+
+---
+
+### DEC-11: Gemini `gemini-embedding-001` (768-Dim + L2 Normalization) & In-Process `SKIP LOCKED` Job Queue
+
+- **Status:** Accepted & Implemented (`src/integrations/gemini.ts`, `src/jobs/`, `src/modules/search/`)
+- **Decision:** Use `@google/genai` with `gemini-embedding-001` (configurable via `GEMINI_EMBEDDING_MODEL`), `outputDimensionality: 768`, and client-side L2 normalization, paired with an in-process PostgreSQL `job` queue using `FOR UPDATE SKIP LOCKED` and exponential backoff retries.
+- **Reasoning:** Google retired `text-embedding-004` (`404`); `gemini-embedding-001` supports Matryoshka truncation to 768 dimensions matching the SDS `vector(768)` HNSW schema, and client-side L2 normalization ensures accurate cosine similarity for truncated vectors. The in-DB `SKIP LOCKED` worker satisfies NFR-7 without introducing Redis or external brokers (DEC-01), while `search.service.ts` preserves availability via transparent `tsvector` fallback and quota refund on provider outage (FR-040, BR-10).

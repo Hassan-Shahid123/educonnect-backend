@@ -128,9 +128,9 @@ Tracks completion of the backend MVP defined in [implementation_plan.md](./imple
 
 ### Task 4 — Unit & Integration Tests, Documentation & Coverage Verification
 
-- [ ] Add unit tests for Gemini adapter (`tests/unit/gemini.test.ts`), job runner (`tests/unit/job-runner.test.ts`), and search schemas (`tests/unit/search-schemas.test.ts`)
-- [ ] Add Supertest integration tests (`tests/integration/search.test.ts`) covering async embeddings, semantic ranking/filters, `FR-039` exclusions, 50/day quota enforcement, and automatic keyword fallback
-- [ ] Update Phase 5 documentation (`docs/progress.md`, `docs/database.md`, `docs/api-specification.md`, `docs/architecture.md`, `docs/decisions.md`, `docs/setup.md`) and verify `npm run check` and `npm run test:coverage` (>= 70%)
+- [x] Add unit tests for Gemini adapter (`tests/unit/gemini.test.ts`), job runner (`tests/unit/job-runner.test.ts`), and search schemas (`tests/unit/search-schemas.test.ts`)
+- [x] Add Supertest integration tests (`tests/integration/search.test.ts`) covering async embeddings, semantic ranking/filters, `FR-039` exclusions, 50/day quota enforcement, and automatic keyword fallback
+- [x] Update Phase 5 documentation (`docs/progress.md`, `docs/database.md`, `docs/api-specification.md`, `docs/architecture.md`, `docs/decisions.md`, `docs/setup.md`) and verify `npm run check` and `npm run test:coverage` (>= 70%)
 
 ---
 

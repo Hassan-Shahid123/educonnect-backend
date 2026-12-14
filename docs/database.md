@@ -29,7 +29,7 @@ For the full 32-table target design and crow's-foot Entity Relationship Diagrams
   - Figure 5.3 (p. 29): [Study Groups and Communication (`SS-4`, `SS-7`)](./erd/erd-study-groups-communication.png)
   - Figure 5.4 (p. 30): [Mentorship, Reputation, and Moderation (`SS-5`, `SS-8`, `SS-9`)](./erd/erd-mentorship-reputation-moderation.png)
   - _Note:_ `EduConnect_Schema.sql` referenced in SDS Section 5 is not embedded in `SDS.pdf`. Use [SDS.pdf](./SDS.pdf) (Table 5.3, pp. 31–35) for the full 32-table target specification and `src/db/migrations/` as the authoritative SQL for implemented tables.
-- **Implemented Schema ERD (8 tables — Migrations `0000`–`0004`):**
+- **Implemented Schema ERD (9 tables — Migrations `0000`–`0005`):**
 
 ```mermaid
 erDiagram
@@ -54,6 +54,8 @@ erDiagram
         text suspension_reason
         smallint failed_login_count
         timestamptz locked_until
+        smallint ai_request_count
+        date ai_count_date
         timestamptz created_at
         timestamptz updated_at
     }
@@ -115,6 +117,9 @@ erDiagram
         text status
         text thread_state
         timestamptz accepted_at
+        vector embedding
+        text embedding_model
+        tsvector search_text
         timestamptz created_at
         timestamptz edited_at
     }
@@ -124,6 +129,20 @@ erDiagram
         uuid user_id PK,FK
         smallint value
         timestamptz created_at
+    }
+
+    job {
+        bigint id PK
+        text job_type
+        jsonb payload
+        text status
+        smallint attempts
+        smallint max_attempts
+        timestamptz run_after
+        timestamptz started_at
+        text last_error
+        timestamptz created_at
+        timestamptz completed_at
     }
 ```
 
@@ -138,6 +157,7 @@ erDiagram
 | `src/db/migrations/0002_create_community_tables.sql`    | Phase 3 | Verified | Creates `community`, `community_membership`, FKs, `CHECK` constraints, partial unique index `uq_community_code`, and lookup indexes                                        |
 | `src/db/migrations/0003_create_qa_tables.sql`           | Phase 4 | Verified | Creates unified `post` and `answer_vote` tables, composite self-FK `fk_post_parent_community`, `CHECK` constraints, `ix_post_feed`, `uq_post_one_accepted`, and FK indexes |
 | `src/db/migrations/0004_create_answer_vote_trigger.sql` | Phase 4 | Verified | Adds `fn_guard_answer_vote()` and `trg_answer_vote_guard` enforcing published-answer-only and no self-voting at the DB level                                               |
+| `src/db/migrations/0005_add_search_and_jobs.sql`        | Phase 5 | Verified | Adds `job` table + `ix_job_due`, `app_user` AI quota columns, and `post` `embedding vector(768)`, `embedding_model`, generated `search_text tsvector`, HNSW & GIN indexes  |
 
 ---
 
@@ -246,16 +266,35 @@ Associative table storing at most one upvote (`1`) or downvote (`-1`) per member
 
 ---
 
+### 4.4 Search & Background Jobs (`src/db/schema/job.ts`, `post.ts`, `auth.ts` — Phase 5, Verified)
+
+#### `app_user` AI Quota Columns
+
+- `ai_request_count` (`smallint NOT NULL DEFAULT 0`, `CHECK` `ck_app_user_ai_request_count`: `>= 0`) and `ai_count_date` (`date`, nullable UTC date) enforce the **50 AI requests/day** per-user limit (`BR-10`, `FR-040`).
+
+#### `post` Vector & Full-Text Search Extensions
+
+- **Columns:** `embedding` (`vector(768)`), `embedding_model` (`text`), and stored generated `search_text` (`tsvector`: `setweight(to_tsvector('english', coalesce(title, '')), 'A') || setweight(to_tsvector('english', coalesce(body, '')), 'B')`).
+- **Indexes (scoped to `WHERE status = 'published' AND post_type <> 'comment'`, `FR-039`):**
+  - `ix_post_embedding_hnsw` — HNSW on `embedding vector_cosine_ops` with `(m = 16, ef_construction = 64)`.
+  - `ix_post_search_gin` — GIN on `search_text` for English full-text keyword fallback (`FR-040`).
+
+#### `job`
+
+In-database background job queue processed with `FOR UPDATE SKIP LOCKED` (`NFR-7`).
+
+- **Columns:** `id` (`bigint` PK `GENERATED ALWAYS AS IDENTITY`), `job_type` (`text`: `'embed_content' | 'screen_content' | 'tag_content' | 'send_email' | 'expire_requests'`), `payload` (`jsonb`), `status` (`text` default `'pending'`: `'pending' | 'running' | 'completed' | 'failed'`), `attempts` (`smallint` default `0`, `>= 0`), `max_attempts` (`smallint` default `5`, `>= 1`), `run_after` (`timestamptz` default `now()`), `started_at` (`timestamptz?`), `last_error` (`text?`), `created_at` (`timestamptz`), `completed_at` (`timestamptz?`).
+- **Index:** `ix_job_due` — partial btree on `(run_after ASC, id ASC) WHERE status = 'pending'`.
+
+---
+
 ## 5. Planned Schema (Not Yet Implemented)
 
-### MVP Phases 5–6 (`docs/implementation_plan.md`)
+### MVP Phase 6 (`docs/implementation_plan.md`)
 
-| Target Phase             | Table / Change        | Key Planned Columns, Constraints & Indexes                                                                                                                                                                                                                                                 |
-| :----------------------- | :-------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Phase 5: Search & AI** | `post` extensions     | `embedding vector(768)`, `embedding_model`, generated `search_text tsvector` (weighted `title` + `body`), partial HNSW index `ix_post_embedding_hnsw` (`vector_cosine_ops`) and partial GIN index `ix_post_search_gin` filtered to `WHERE status = 'published' AND post_type <> 'comment'` |
-| **Phase 5: Search & AI** | `job`                 | `bigint identity` PK, `job_type`, `payload` (`jsonb`), `status`, `attempts`, `max_attempts`, `run_after`, `last_error`, timestamps; partial queue index `ix_job_due`                                                                                                                       |
-| **Phase 5: Search & AI** | `app_user` extensions | `ai_request_count` (`smallint`), `ai_count_date` (`date`) enforcing the 50 AI requests/day limit (BR-10)                                                                                                                                                                                   |
-| **Phase 6: Resources**   | `stored_file`         | `id` (`uuid`), `owner_id`, `post_id`, unique `storage_path`, `original_name`, `mime_type` (`CHECK` permitting PDF, DOCX, PPTX, TXT, PNG, JPEG, `video/mp4`), `size_bytes <= 26214400` (25 MB), `sha256` (`char(64)`)                                                                       |
+| Target Phase           | Table / Change | Key Planned Columns, Constraints & Indexes                                                                                                                                                                           |
+| :--------------------- | :------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Phase 6: Resources** | `stored_file`  | `id` (`uuid`), `owner_id`, `post_id`, unique `storage_path`, `original_name`, `mime_type` (`CHECK` permitting PDF, DOCX, PPTX, TXT, PNG, JPEG, `video/mp4`), `size_bytes <= 26214400` (25 MB), `sha256` (`char(64)`) |
 
 ### Post-MVP (`docs/SDS.pdf` Table 5.3)
 

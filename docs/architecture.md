@@ -1,6 +1,6 @@
 # EduConnect Backend Architecture
 
-This document describes the system architecture, technology stack, module organization, and component interactions of `educonnect-backend`. It reflects the **current codebase** through Phase 4 (`feat/phase-4-academic-qa`) and clearly separates implemented components from planned MVP and post-MVP work.
+This document describes the system architecture, technology stack, module organization, and component interactions of `educonnect-backend`. It reflects the **current codebase** through Phase 5 (`feat/phase-5-semantic-search`) and clearly separates implemented components from planned MVP and post-MVP work.
 
 For target system design models and full subsystem specifications, see [SDS.pdf](./SDS.pdf). For phased delivery scope and current task completion, see [implementation_plan.md](./implementation_plan.md) and [progress.md](./progress.md).
 
@@ -33,16 +33,16 @@ EduConnect follows a **five-layer client-server modular monolith** architecture 
 | Database & ORM     | PostgreSQL 15+ with `pgvector`, Drizzle ORM `^0.45.4`, `pg ^8.23.1`, `drizzle-kit ^0.31.11`     | `src/db/`, `drizzle.config.ts`                                                             |
 | Authentication     | Better Auth `^1.7.30` (Drizzle/PostgreSQL adapter)                                              | `src/modules/auth/auth.config.ts`                                                          |
 | Object Storage     | `@supabase/supabase-js ^2.120.0` (private bucket)                                               | `src/integrations/storage.ts`                                                              |
+| AI Embeddings      | `@google/genai` (`gemini-embedding-001`, 768-dim + L2 norm)                                     | `src/integrations/gemini.ts`                                                               |
+| Background Jobs    | In-process `FOR UPDATE SKIP LOCKED` worker backed by `job` table                                | `src/jobs/job.repository.ts`, `src/jobs/job.runner.ts`                                     |
 | Testing & Quality  | Vitest `^5.1.2` (`@vitest/coverage-v8`), Supertest `^7.3.2`, ESLint `^10.16.0`, `oxfmt ^0.82.0` | `vitest.config.ts`, `eslint.config.mjs`, `.oxfmtrc.json`                                   |
 
 ### Planned (Not Yet Installed / Implemented)
 
-| Category            | Technology                                                       | Target Phase                                                                                                                                                     |
-| :------------------ | :--------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| AI Embeddings       | Gemini API SDK (`src/integrations/gemini.ts`)                    | MVP Phase 5 (Search & AI)                                                                                                                                        |
-| Background Jobs     | In-process worker backed by PostgreSQL `job` table (`src/jobs/`) | MVP Phase 5 (currently `.gitkeep`)                                                                                                                               |
-| Transactional Email | Resend (`src/integrations/email.ts`)                             | Post-MVP (deferred with email verification & password reset; see [decisions.md](./decisions.md#dec-04-exclusion-of-email-verification-and-email-sending-in-mvp)) |
-| Real-Time & Video   | Socket.IO (`src/realtime/`), Jitsi Meet                          | Post-MVP (`SS-4`, `SS-7`; `src/realtime/` is currently `.gitkeep`)                                                                                               |
+| Category            | Technology                              | Target Phase                                                                                                                                                     |
+| :------------------ | :-------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Transactional Email | Resend (`src/integrations/email.ts`)    | Post-MVP (deferred with email verification & password reset; see [decisions.md](./decisions.md#dec-04-exclusion-of-email-verification-and-email-sending-in-mvp)) |
+| Real-Time & Video   | Socket.IO (`src/realtime/`), Jitsi Meet | Post-MVP (`SS-4`, `SS-7`; `src/realtime/` is currently `.gitkeep`)                                                                                               |
 
 ---
 
@@ -67,7 +67,7 @@ flowchart TD
 
     DBClient --> PG[("PostgreSQL 15+ & pgvector")]
     Integrations --> Storage["Supabase Storage (Private Bucket)"]
-    Integrations -.->|"Phase 5 (Planned)"| Gemini["Gemini API (768-dim Embeddings)"]
+    Integrations --> Gemini["Gemini API (768-dim Embeddings)"]
 ```
 
 ### Express Middleware Pipeline (`src/app.ts`)
@@ -86,7 +86,7 @@ Order is security- and parsing-sensitive:
 
 ### Server Bootstrap & Shutdown (`src/server.ts`)
 
-`src/server.ts` builds the app via `createApp()`, listens on `env.PORT`, and handles `SIGINT` and `SIGTERM` by closing the HTTP server and draining the PostgreSQL connection pool (`closeDb()`).
+`src/server.ts` builds the app via `createApp()`, starts the in-process background job runner (`startJobRunner(searchJobHandlers)`), listens on `env.PORT`, and handles `SIGINT` and `SIGTERM` by closing the HTTP server, stopping/awaiting the job runner (`jobRunner.stop()`), and draining the PostgreSQL connection pool (`closeDb()`).
 
 ---
 
@@ -98,7 +98,7 @@ Order is security- and parsing-sensitive:
 | **SS-1: Identity & Access**      | `src/modules/auth/`, `src/middleware/auth.middleware.ts`, `src/db/schema/auth.ts`, `src/db/seed.ts`                                                                                                                      | Better Auth email/password sign-up/sign-in/sign-out (no email verification), 30-min idle sessions, 5-attempt / 15-min brute-force lockout, suspension blocking & session revocation, `requireAuth` & `requireRole`, `/users/me`, `/admin/users/:userId/status`, admin seed | **Implemented & Verified** (Phase 2; emails excluded) |
 | **SS-2: Course Communities**     | `src/modules/communities/`, `src/middleware/community-member.middleware.ts`, `src/db/schema/community.ts`                                                                                                                | Admin create/edit/archive/list communities, authenticated browse/search/detail, join/leave, "My Courses", `requireCommunityMember` guard                                                                                                                                   | **Implemented & Verified** (Phase 3)                  |
 | **SS-2: Academic Q&A**           | `src/modules/qa/` (`qa.schemas.ts`, `questions/`, `answers/`, `comments/`), `src/db/schema/post.ts`                                                                                                                      | Questions, answers, comments, answer voting (no self-vote + DB trigger), single accepted answer, thread state rules (`open`/`closed`/`locked`), sort/filter                                                                                                                | **Implemented & Verified** (Phase 4)                  |
-| **SS-6: Search & AI**            | `src/jobs/.gitkeep` (placeholder)                                                                                                                                                                                        | Async `embed_content` job runner, Gemini 768-dim embeddings (PII-stripped), `pgvector` semantic search, 50/day quota, PostgreSQL `tsvector` keyword fallback                                                                                                               | **Planned** (MVP Phase 5)                             |
+| **SS-6: Search & AI**            | `src/modules/search/`, `src/integrations/gemini.ts`, `src/jobs/`, `src/db/schema/job.ts`                                                                                                                                 | Async `embed_content` job runner, Gemini 768-dim embeddings (PII-stripped), `pgvector` semantic search, 50/day UTC quota, PostgreSQL `tsvector` keyword fallback                                                                                                           | **Implemented & Verified** (Phase 5)                  |
 | **SS-3: Academic Resources**     | _Not yet created_ (uses `src/integrations/storage.ts`)                                                                                                                                                                   | Two-step resource upload (<= 25 MB, allowed MIME types), retry keeping metadata, listing, signed preview/download URLs                                                                                                                                                     | **Planned** (MVP Phase 6)                             |
 | **SS-4, SS-5, SS-7, SS-8, SS-9** | `src/realtime/.gitkeep` (placeholder for SS-7)                                                                                                                                                                           | Study Groups & Jitsi Meet, Peer Mentorship, Socket.IO Chat & Notifications, Reputation, AI Moderation & Audit Logs                                                                                                                                                         | **Deferred** (Post-MVP)                               |
 
@@ -114,7 +114,7 @@ Order is security- and parsing-sensitive:
 - **Strict Integration Boundary:** Only `src/modules/` (services layer) may invoke `src/integrations/`. Route handlers and repositories must not call external SDKs directly.
 - **External Adapters & Fallbacks:**
   - **Implemented — Supabase Storage (`src/integrations/storage.ts`):** Lazily initializes a server-side `@supabase/supabase-js` client (`persistSession: false`, `autoRefreshToken: false`) targeting the private bucket `env.SUPABASE_STORAGE_BUCKET` (`educonnect-resources`). Exports `uploadFile`, `deleteFile`, `deleteFiles`, and `createSignedUrl` (default expiry `300s`). Missing config or upstream failures log internally and throw `503 SERVICE_UNAVAILABLE`.
-  - **Planned — Gemini API & Job Queue (Phase 5):** Embedding generation runs asynchronously via the in-DB `job` table so write endpoints stay under 2 seconds; search falls back to PostgreSQL `tsvector` keyword search when Gemini is unavailable or a user hits the 50 requests/day limit (`DAILY_AI_REQUEST_LIMIT`).
+  - **Implemented — Gemini API & Job Queue (`src/integrations/gemini.ts`, `src/jobs/`):** Embedding generation runs asynchronously via the in-DB `job` table (`FOR UPDATE SKIP LOCKED`) so write endpoints stay under 2 seconds; `GET /api/v1/search` falls back to PostgreSQL `tsvector` keyword search when Gemini is unavailable or a user hits the 50 requests/day limit (`DAILY_AI_REQUEST_LIMIT`), refunding quota on provider failure.
 
 ---
 

@@ -46,7 +46,8 @@ Validated at startup via `parseEnv()` in `src/config/env.ts`. In `development` a
 | `SUPABASE_URL`              | **Prod Required**   | —                       | Valid URL; Supabase project URL for Storage adapter                                          |
 | `SUPABASE_SERVICE_ROLE_KEY` | **Prod Required**   | —                       | Server-side Supabase key for private bucket access                                           |
 | `SUPABASE_STORAGE_BUCKET`   | Optional            | `educonnect-resources`  | Private Supabase Storage bucket name                                                         |
-| `GEMINI_API_KEY`            | **Prod Required**   | —                       | Reserved for Phase 5 Gemini embeddings adapter                                               |
+| `GEMINI_API_KEY`            | **Prod Required**   | —                       | Google Gemini API key for 768-dim semantic embeddings (`src/integrations/gemini.ts`)         |
+| `GEMINI_EMBEDDING_MODEL`    | Optional            | `gemini-embedding-001`  | Gemini embedding model name used with `outputDimensionality: 768`                            |
 | `RESEND_API_KEY`            | Optional            | —                       | Optional even in production (Resend email sending is deferred to post-MVP)                   |
 
 ### Seed & Test Variables (`.env.example`)
