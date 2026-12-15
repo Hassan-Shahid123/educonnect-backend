@@ -43,6 +43,13 @@
       "when": 1797175723975,
       "tag": "0005_add_search_and_jobs",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797268434262,
+      "tag": "0006_create_stored_file_table",
+      "breakpoints": true
     }
   ]
 }

@@ -136,8 +136,26 @@ Tracks completion of the backend MVP defined in [implementation_plan.md](./imple
 
 ## Phase 6: Academic Resources
 
-- [ ] Add Drizzle schema and migration for `stored_file` (size <= 25 MB and allowed MIME type `CHECK` constraints)
-- [ ] Implement Step 1 resource metadata creation (`post_type = 'resource'`, `status = 'awaiting_file'`)
-- [ ] Implement Step 2 multipart upload (`requireCommunityMember`), server-side MIME/size validation, SHA-256 hashing, private Supabase Storage upload, transition to `published`, `embed_content` enqueue, and retry preserving metadata on failure
-- [ ] Implement authenticated endpoints to list community resources (type filter), edit/soft-delete own resources, and issue short-lived signed URLs for preview and download
-- [ ] Add unit and Supertest integration tests covering file validation, upload retry, `401` unauthenticated access, signed URLs, and search indexing
+### Task 1 — Branch Setup, Dependencies, Constants & `stored_file` Schema / Migration
+
+- [x] Create feature branch `feat/phase-6-academic-resources` and install `multer` + `@types/multer`
+- [x] Add `413 PAYLOAD_TOO_LARGE` (`src/constants/error-codes.ts`, `src/utils/app-error.ts`), resource limits (`src/constants/limits.ts`), and plain-language upload/resource messages (`src/constants/messages.ts`)
+- [x] Define Drizzle schema (`stored_file` with 7 allowed MIME types, `<= 25 MB` size, 64-hex `sha256`, unique `storage_path`, and FK indexes) in `src/db/schema/stored-file.ts` and re-export from `src/db/schema/index.ts`
+- [x] Generate and apply migration `0006_create_stored_file_table.sql` to dev and test databases via `drizzle-kit` and `npm run db:migrate`
+
+### Task 2 — File Validation, Upload Middleware, Zod Schemas & Resource Repository Layer
+
+- [ ] Implement `src/modules/resources/resource.types.ts` and `src/modules/resources/file-validation.ts` (MIME allowlist, magic-byte/UTF-8 inspection, filename sanitization, SHA-256 hashing, storage path builder)
+- [ ] Implement `src/middleware/upload.middleware.ts` (`multer.memoryStorage()`, 25 MB limit, `MulterError` -> `AppError` mapping)
+- [ ] Implement Zod 4 schemas (`src/modules/resources/resource.schemas.ts`) and `DbOrTx`-aware Drizzle repository (`src/modules/resources/resource.repository.ts`)
+
+### Task 3 — Resource Service Layer & REST API Routes
+
+- [ ] Implement `src/modules/resources/resource.service.ts` (Step 1 `awaiting_file` draft, Step 2 `storeFile` upload/retry/publish/`embed_content` enqueue with compensating cleanup, listing/filtering, detail, edit/soft-delete, and `createSignedLink` preview/download URLs)
+- [ ] Implement and mount `/api/v1/communities/:communityId/resources` and `/api/v1/resources` in `src/modules/resources/` and `src/routes/index.ts`
+
+### Task 4 — Unit & Integration Tests, Documentation & Coverage Verification
+
+- [ ] Add unit tests for file validation (`tests/unit/file-validation.test.ts`), resource schemas (`tests/unit/resource-schemas.test.ts`), and upload middleware (`tests/unit/upload-middleware.test.ts`)
+- [ ] Add Supertest integration tests (`tests/integration/resources.test.ts`) covering auth/RBAC, two-step upload across all 7 formats, validation errors, upload failure/retry, listing/filtering, signed preview/download URLs, edit/soft-delete, DB constraints, and Phase 5 search indexing
+- [ ] Update Phase 6 documentation (`docs/progress.md`, `docs/database.md`, `docs/api-specification.md`, `docs/architecture.md`, `docs/decisions.md`) and verify `npm run check` and `npm run test:coverage` (>= 70%)

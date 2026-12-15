@@ -46,6 +46,10 @@ export function conflict(message: string = MESSAGES.CONFLICT): AppError {
   return new AppError(409, ERROR_CODES.CONFLICT, message);
 }
 
+export function payloadTooLarge(message: string = MESSAGES.RESOURCE_FILE_TOO_LARGE): AppError {
+  return new AppError(413, ERROR_CODES.PAYLOAD_TOO_LARGE, message);
+}
+
 export function tooManyRequests(message: string = MESSAGES.TOO_MANY_REQUESTS): AppError {
   return new AppError(429, ERROR_CODES.TOO_MANY_REQUESTS, message);
 }

@@ -34,4 +34,15 @@ export const MESSAGES = {
     'Semantic search is temporarily unavailable. Showing keyword search results instead.',
   SEARCH_FALLBACK_QUOTA_EXCEEDED:
     'You have reached your daily limit of 50 AI-assisted requests. Showing keyword search results instead.',
+  RESOURCE_NOT_FOUND: 'Resource not found.',
+  RESOURCE_AUTHOR_ONLY: 'You can only modify or delete your own resources.',
+  RESOURCE_FILE_ALREADY_UPLOADED: 'A file has already been uploaded for this resource.',
+  RESOURCE_FILE_REQUIRED: 'Please attach a file to upload.',
+  RESOURCE_FILE_EMPTY: 'The uploaded file is empty. Please choose a valid file.',
+  RESOURCE_FILE_TOO_LARGE: 'File size must not exceed 25 MB.',
+  RESOURCE_FILE_UNSUPPORTED_TYPE:
+    'Unsupported file format. Allowed formats: PDF, DOCX, PPTX, TXT, PNG, JPEG, and MP4.',
+  RESOURCE_FILE_SIGNATURE_MISMATCH:
+    'File content does not match its declared file format. Please upload a valid file.',
+  RESOURCE_FILE_UNEXPECTED_FIELD: 'Upload a single file under the "file" form field.',
 } as const;
