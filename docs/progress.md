@@ -151,8 +151,8 @@ Tracks completion of the backend MVP defined in [implementation_plan.md](./imple
 
 ### Task 3 — Resource Service Layer & REST API Routes
 
-- [ ] Implement `src/modules/resources/resource.service.ts` (Step 1 `awaiting_file` draft, Step 2 `storeFile` upload/retry/publish/`embed_content` enqueue with compensating cleanup, listing/filtering, detail, edit/soft-delete, and `createSignedLink` preview/download URLs)
-- [ ] Implement and mount `/api/v1/communities/:communityId/resources` and `/api/v1/resources` in `src/modules/resources/` and `src/routes/index.ts`
+- [x] Implement `src/modules/resources/resource.service.ts` (Step 1 `awaiting_file` draft, Step 2 `storeFile` upload/retry/publish/`embed_content` enqueue with compensating cleanup, listing/filtering, detail, edit/soft-delete, and `createSignedLink` preview/download URLs)
+- [x] Implement and mount `/api/v1/communities/:communityId/resources` and `/api/v1/resources` in `src/modules/resources/` and `src/routes/index.ts`
 
 ### Task 4 — Unit & Integration Tests, Documentation & Coverage Verification
 
