@@ -145,9 +145,9 @@ Tracks completion of the backend MVP defined in [implementation_plan.md](./imple
 
 ### Task 2 — File Validation, Upload Middleware, Zod Schemas & Resource Repository Layer
 
-- [ ] Implement `src/modules/resources/resource.types.ts` and `src/modules/resources/file-validation.ts` (MIME allowlist, magic-byte/UTF-8 inspection, filename sanitization, SHA-256 hashing, storage path builder)
-- [ ] Implement `src/middleware/upload.middleware.ts` (`multer.memoryStorage()`, 25 MB limit, `MulterError` -> `AppError` mapping)
-- [ ] Implement Zod 4 schemas (`src/modules/resources/resource.schemas.ts`) and `DbOrTx`-aware Drizzle repository (`src/modules/resources/resource.repository.ts`)
+- [x] Implement `src/modules/resources/resource.types.ts` and `src/modules/resources/file-validation.ts` (MIME allowlist, magic-byte/UTF-8 inspection, filename sanitization, SHA-256 hashing, storage path builder)
+- [x] Implement `src/middleware/upload.middleware.ts` (`multer.memoryStorage()`, 25 MB limit, `MulterError` -> `AppError` mapping)
+- [x] Implement Zod 4 schemas (`src/modules/resources/resource.schemas.ts`) and `DbOrTx`-aware Drizzle repository (`src/modules/resources/resource.repository.ts`)
 
 ### Task 3 — Resource Service Layer & REST API Routes
 
