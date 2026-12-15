@@ -38,7 +38,7 @@ This log records the key architectural and implementation decisions made in `edu
 
 ### DEC-05: Direct Publishing in MVP with Preserved `post.status` Lifecycle
 
-- **Status:** Accepted (Planned for Phases 4 & 6)
+- **Status:** Accepted & Implemented (Phases 4 & 6)
 - **Decision:** Because AI content screening and the Admin moderation queue (`SS-9`) are deferred to post-MVP, new questions, answers, comments, and completed resource uploads will transition directly to `status = 'published'`.
 - **Reasoning:** Preserving the SDS `post.status` column (`awaiting_file`, `published`, `removed`) allows `SS-9` (`pending_screening`, `held`) to be introduced post-MVP without breaking schema migrations or search index predicates.
 
@@ -92,3 +92,11 @@ This log records the key architectural and implementation decisions made in `edu
 - **Status:** Accepted & Implemented (`src/integrations/gemini.ts`, `src/jobs/`, `src/modules/search/`)
 - **Decision:** Use `@google/genai` with `gemini-embedding-001` (configurable via `GEMINI_EMBEDDING_MODEL`), `outputDimensionality: 768`, and client-side L2 normalization, paired with an in-process PostgreSQL `job` queue using `FOR UPDATE SKIP LOCKED` and exponential backoff retries.
 - **Reasoning:** Google retired `text-embedding-004` (`404`); `gemini-embedding-001` supports Matryoshka truncation to 768 dimensions matching the SDS `vector(768)` HNSW schema, and client-side L2 normalization ensures accurate cosine similarity for truncated vectors. The in-DB `SKIP LOCKED` worker satisfies NFR-7 without introducing Redis or external brokers (DEC-01), while `search.service.ts` preserves availability via transparent `tsvector` fallback and quota refund on provider outage (FR-040, BR-10).
+
+---
+
+### DEC-12: Memory-Buffered Multer Uploads with Magic-Byte Validation & Compensating Cleanup
+
+- **Status:** Accepted & Implemented (`src/middleware/upload.middleware.ts`, `src/modules/resources/`)
+- **Decision:** Parse Step 2 resource uploads (`<= 25 MB`) via `multer.memoryStorage()` (returning `413 PAYLOAD_TOO_LARGE` when exceeded), verify both declared MIME type and binary magic bytes / strict UTF-8 signatures in pure TypeScript (`file-validation.ts`), upload to private Supabase Storage before committing the `FOR UPDATE`-locked publish transaction, and execute best-effort compensating `deleteFile(...)` if DB persistence fails.
+- **Reasoning:** Satisfies FR-044, FR-045, and NFR-18 without adding external file-type binaries or local disk temp files, prevents Content-Type spoofing, preserves `awaiting_file` metadata for retry on upstream storage outages (`503`), and avoids orphaned objects in private storage on concurrent or transactional DB failures.

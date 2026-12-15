@@ -156,6 +156,6 @@ Tracks completion of the backend MVP defined in [implementation_plan.md](./imple
 
 ### Task 4 — Unit & Integration Tests, Documentation & Coverage Verification
 
-- [ ] Add unit tests for file validation (`tests/unit/file-validation.test.ts`), resource schemas (`tests/unit/resource-schemas.test.ts`), and upload middleware (`tests/unit/upload-middleware.test.ts`)
-- [ ] Add Supertest integration tests (`tests/integration/resources.test.ts`) covering auth/RBAC, two-step upload across all 7 formats, validation errors, upload failure/retry, listing/filtering, signed preview/download URLs, edit/soft-delete, DB constraints, and Phase 5 search indexing
-- [ ] Update Phase 6 documentation (`docs/progress.md`, `docs/database.md`, `docs/api-specification.md`, `docs/architecture.md`, `docs/decisions.md`) and verify `npm run check` and `npm run test:coverage` (>= 70%)
+- [x] Add unit tests for file validation (`tests/unit/file-validation.test.ts`), resource schemas (`tests/unit/resource-schemas.test.ts`), and upload middleware (`tests/unit/upload-middleware.test.ts`)
+- [x] Add Supertest integration tests (`tests/integration/resources.test.ts`) covering auth/RBAC, two-step upload across all 7 formats, validation errors, upload failure/retry, listing/filtering, signed preview/download URLs, edit/soft-delete, DB constraints, and Phase 5 search indexing
+- [x] Update Phase 6 documentation (`docs/progress.md`, `docs/database.md`, `docs/api-specification.md`, `docs/architecture.md`, `docs/decisions.md`) and verify `npm run check` and `npm run test:coverage` (>= 70%)

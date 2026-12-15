@@ -58,6 +58,7 @@ All custom EduConnect routes return one of the following shapes:
 | `FORBIDDEN`                                 | `403`       | Insufficient role (`requireRole`), suspended account, non-member or archived community (`requireCommunityMember`) |
 | `NOT_FOUND`                                 | `404`       | Unmatched route (`notFoundMiddleware`) or missing entity (`notFound(...)`)                                        |
 | `CONFLICT`                                  | `409`       | Domain conflict (`conflict(...)`) or PostgreSQL `23505` (unique constraint violation)                             |
+| `PAYLOAD_TOO_LARGE`                         | `413`       | Resource file upload exceeds the 25 MB limit (`payloadTooLarge(...)` / Multer `LIMIT_FILE_SIZE`)                  |
 | `TOO_MANY_REQUESTS`                         | `429`       | Rate limit / lockout (`tooManyRequests(...)`)                                                                     |
 | `SERVICE_UNAVAILABLE`                       | `503`       | DB/extension health failure or upstream storage failure (`serviceUnavailable(...)`)                               |
 | `INTERNAL_ERROR`                            | `500`       | Unhandled server errors (logged internally via Pino; stack traces/details never exposed)                          |
@@ -387,9 +388,48 @@ Searches published questions, answers, and resources using `pgvector` cosine sim
 
 ---
 
-## 7. Planned Endpoints (Not Yet Implemented)
+## 7. Implemented Endpoints (Verified — Phase 6)
 
-| Target Phase / Scope | Route Area                             | Planned Functionality                                                                                                                                                                | Reference                                                                     |
-| :------------------- | :------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :---------------------------------------------------------------------------- |
-| **MVP Phase 6**      | Academic Resources (`SS-3`)            | Two-step upload (metadata + multipart <= 25 MB), retry preserving metadata, list/filter resources, edit/soft-delete own, short-lived signed preview/download URLs                    | [implementation_plan.md](./implementation_plan.md#phase-6-academic-resources) |
-| **Post-MVP**         | `SS-4`, `SS-5`, `SS-7`, `SS-8`, `SS-9` | Study groups & Jitsi sessions, mentorship & ratings, Socket.IO real-time chat & notifications, reputation & point rules, AI moderation queue, appeals, reports, blocking, audit logs | [SDS.pdf](./SDS.pdf) Table 5.5 (pp. 36–37)                                    |
+> **Status:** Implemented and verified on branch `feat/phase-6-academic-resources` (`src/modules/resources/{community-resources,resources}.routes.ts`, mounted in `src/routes/index.ts`) with unit and Supertest integration tests (`tests/unit/{file-validation,resource-schemas,upload-middleware}.test.ts`, `tests/integration/resources.test.ts`).
+
+All routes require `requireAuth` (`401 UNAUTHORIZED` when unauthenticated). Step 1 metadata creation and Step 2 file upload additionally require active membership in an **active** course community (`FR-022`, `BR-2`).
+
+### 7.1 Community Resource Endpoints (`/api/v1/communities/:communityId/resources`)
+
+#### `POST /api/v1/communities/:communityId/resources`
+
+Step 1 of the two-step upload flow: creates resource metadata (`post_type = 'resource'`, `status = 'awaiting_file'`, `FR-043`).
+
+- **Guards:** `requireAuth`, `requireCommunityMember`
+- **Request Body (`createResourceBodySchema`):**
+  - `title` (required `string`, trimmed, `5`–`200` chars)
+  - `description` (optional `string | null`, trimmed, max `20,000` chars; empty string normalized to `null`)
+- **Response (`201`):** `ResourceDetail` with `status: 'awaiting_file'` and `file: null`.
+- **Errors:** `400 VALIDATION_ERROR`, `401`, `403` (non-member or archived community), `404`.
+
+#### `GET /api/v1/communities/:communityId/resources`
+
+Lists published resources in a course community (`FR-048`, ordered by `createdAt DESC`).
+
+- **Query Params (`listResourcesQuerySchema`):**
+  - `type` (optional `'pdf' | 'docx' | 'pptx' | 'txt' | 'png' | 'jpeg' | 'mp4'`)
+  - `page` (default `1`), `limit` (`1`–`50`, default `20`)
+- **Response (`200`):** Paginated `PublishedResourceSummary[]` + `meta: { page, limit, total }`. Each `file` object includes `id`, `originalName`, `mimeType`, `fileType`, `sizeBytes`, `sha256`, and `createdAt` (`storagePath` is never exposed).
+- **Errors:** `400 VALIDATION_ERROR`, `401`, `404` (community not found).
+
+### 7.2 Resource Item, File Upload & Signed URL Endpoints (`/api/v1/resources`)
+
+- **`GET /api/v1/resources/:resourceId`** — Returns `ResourceDetail`. Published resources are visible to all authenticated users; `awaiting_file` drafts are visible only to their uploader (`404` to others). (`200`, `400`, `401`, `404`)
+- **`POST /api/v1/resources/:resourceId/file`** — Step 2 multipart file upload (`multipart/form-data`, single field `'file'`, `<= 25 MB`; `FR-044`, `FR-045`, `NFR-18`). Validates uploader ownership, `awaiting_file` status, active community membership, allowed MIME type (`PDF`, `DOCX`, `PPTX`, `TXT`, `PNG`, `JPEG`, `MP4`), and binary/UTF-8 magic-byte signature; computes SHA-256; uploads to private Supabase Storage; atomically inserts `stored_file`, transitions `post.status` to `'published'`, and enqueues `embed_content` for Phase 5 search. On storage failure (`503`), preserves `awaiting_file` metadata for retry without re-entry. (`201`, `400`, `401`, `403`, `404`, `409`, `413`, `503`)
+- **`PATCH /api/v1/resources/:resourceId`** — Uploader-only metadata edit (`title` and/or `description`); sets `editedAt` and re-enqueues `embed_content` when published (`FR-051`). (`200`, `400`, `401`, `403`, `404`)
+- **`DELETE /api/v1/resources/:resourceId`** — Uploader-only soft-delete (`status = 'removed'`, `FR-051`). Immediately hides the resource from listings, detail, signed URLs, and search. (`204`, `400`, `401`, `403`, `404`)
+- **`GET /api/v1/resources/:resourceId/preview`** — Generates a short-lived (`300s`) inline signed preview URL for a published resource (`FR-050`, `NFR-18`). (`200`, `400`, `401`, `404`, `503`)
+- **`GET /api/v1/resources/:resourceId/download`** — Generates a short-lived (`300s`) attachment signed download URL with `download: originalName` (`FR-050`, `NFR-18`). (`200`, `400`, `401`, `404`, `503`)
+
+---
+
+## 8. Planned Endpoints (Post-MVP)
+
+| Target Phase / Scope | Route Area                             | Planned Functionality                                                                                                                                                                | Reference                                  |
+| :------------------- | :------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :----------------------------------------- |
+| **Post-MVP**         | `SS-4`, `SS-5`, `SS-7`, `SS-8`, `SS-9` | Study groups & Jitsi sessions, mentorship & ratings, Socket.IO real-time chat & notifications, reputation & point rules, AI moderation queue, appeals, reports, blocking, audit logs | [SDS.pdf](./SDS.pdf) Table 5.5 (pp. 36–37) |

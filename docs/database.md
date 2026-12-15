@@ -29,7 +29,7 @@ For the full 32-table target design and crow's-foot Entity Relationship Diagrams
   - Figure 5.3 (p. 29): [Study Groups and Communication (`SS-4`, `SS-7`)](./erd/erd-study-groups-communication.png)
   - Figure 5.4 (p. 30): [Mentorship, Reputation, and Moderation (`SS-5`, `SS-8`, `SS-9`)](./erd/erd-mentorship-reputation-moderation.png)
   - _Note:_ `EduConnect_Schema.sql` referenced in SDS Section 5 is not embedded in `SDS.pdf`. Use [SDS.pdf](./SDS.pdf) (Table 5.3, pp. 31–35) for the full 32-table target specification and `src/db/migrations/` as the authoritative SQL for implemented tables.
-- **Implemented Schema ERD (9 tables — Migrations `0000`–`0005`):**
+- **Implemented Schema ERD (10 tables — Migrations `0000`–`0006`):**
 
 ```mermaid
 erDiagram
@@ -42,6 +42,8 @@ erDiagram
     post ||--o{ post : "parent_id, community_id (RESTRICT)"
     post ||--o{ answer_vote : "receives votes (RESTRICT)"
     app_user ||--o{ answer_vote : "casts votes (RESTRICT)"
+    app_user ||--o{ stored_file : "owns files (RESTRICT)"
+    post ||--o{ stored_file : "attaches files (RESTRICT)"
 
     app_user {
         uuid id PK
@@ -144,6 +146,18 @@ erDiagram
         timestamptz created_at
         timestamptz completed_at
     }
+
+    stored_file {
+        uuid id PK
+        uuid owner_id FK
+        uuid post_id FK
+        text storage_path UK
+        text original_name
+        text mime_type
+        integer size_bytes
+        char sha256
+        timestamptz created_at
+    }
 ```
 
 ---
@@ -158,6 +172,7 @@ erDiagram
 | `src/db/migrations/0003_create_qa_tables.sql`           | Phase 4 | Verified | Creates unified `post` and `answer_vote` tables, composite self-FK `fk_post_parent_community`, `CHECK` constraints, `ix_post_feed`, `uq_post_one_accepted`, and FK indexes |
 | `src/db/migrations/0004_create_answer_vote_trigger.sql` | Phase 4 | Verified | Adds `fn_guard_answer_vote()` and `trg_answer_vote_guard` enforcing published-answer-only and no self-voting at the DB level                                               |
 | `src/db/migrations/0005_add_search_and_jobs.sql`        | Phase 5 | Verified | Adds `job` table + `ix_job_due`, `app_user` AI quota columns, and `post` `embedding vector(768)`, `embedding_model`, generated `search_text tsvector`, HNSW & GIN indexes  |
+| `src/db/migrations/0006_create_stored_file_table.sql`   | Phase 6 | Verified | Creates `stored_file` table with `uq_stored_file_storage_path`, 7-format `mime_type` / `<= 25 MB` / 64-hex `sha256` `CHECK` constraints, `RESTRICT` FKs, and FK indexes    |
 
 ---
 
@@ -286,15 +301,28 @@ In-database background job queue processed with `FOR UPDATE SKIP LOCKED` (`NFR-7
 - **Columns:** `id` (`bigint` PK `GENERATED ALWAYS AS IDENTITY`), `job_type` (`text`: `'embed_content' | 'screen_content' | 'tag_content' | 'send_email' | 'expire_requests'`), `payload` (`jsonb`), `status` (`text` default `'pending'`: `'pending' | 'running' | 'completed' | 'failed'`), `attempts` (`smallint` default `0`, `>= 0`), `max_attempts` (`smallint` default `5`, `>= 1`), `run_after` (`timestamptz` default `now()`), `started_at` (`timestamptz?`), `last_error` (`text?`), `created_at` (`timestamptz`), `completed_at` (`timestamptz?`).
 - **Index:** `ix_job_due` — partial btree on `(run_after ASC, id ASC) WHERE status = 'pending'`.
 
+### 4.5 Academic Resources (`src/db/schema/stored-file.ts` — Phase 6, Verified)
+
+#### `stored_file`
+
+Stores metadata and SHA-256 checksums for academic resource files stored in private Supabase Storage (`FR-044`, `NFR-18`).
+
+- **Columns:** `id` (`uuid` PK), `owner_id` (`uuid` NOT NULL, FK -> `app_user.id` `RESTRICT`), `post_id` (`uuid` nullable, FK -> `post.id` `RESTRICT`), `storage_path` (`text` NOT NULL `UNIQUE` `uq_stored_file_storage_path`), `original_name` (`text` NOT NULL), `mime_type` (`text` NOT NULL), `size_bytes` (`integer` NOT NULL), `sha256` (`char(64)` NOT NULL), `created_at` (`timestamptz` NOT NULL `DEFAULT now()`).
+- **`CHECK` Constraints:**
+  - `ck_stored_file_storage_path_nonempty`: `length(trim(storage_path)) > 0`.
+  - `ck_stored_file_original_name_nonempty`: `length(trim(original_name)) > 0 AND length(original_name) <= 255`.
+  - `ck_stored_file_mime_type`: allows only `application/pdf`, `application/vnd.openxmlformats-officedocument.wordprocessingml.document`, `application/vnd.openxmlformats-officedocument.presentationml.presentation`, `text/plain`, `image/png`, `image/jpeg`, and `video/mp4`.
+  - `ck_stored_file_size_bytes`: `size_bytes > 0 AND size_bytes <= 26214400` (25 MB).
+  - `ck_stored_file_sha256`: `sha256 ~ '^[0-9a-f]{64}$'`.
+- **Indexes:**
+  - `ix_stored_file_owner_id` — btree on `(owner_id)`.
+  - `ix_stored_file_post_id` — partial btree on `(post_id) WHERE post_id IS NOT NULL`.
+
 ---
 
-## 5. Planned Schema (Not Yet Implemented)
+## 5. Planned Schema (Post-MVP)
 
-### MVP Phase 6 (`docs/implementation_plan.md`)
-
-| Target Phase           | Table / Change | Key Planned Columns, Constraints & Indexes                                                                                                                                                                           |
-| :--------------------- | :------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Phase 6: Resources** | `stored_file`  | `id` (`uuid`), `owner_id`, `post_id`, unique `storage_path`, `original_name`, `mime_type` (`CHECK` permitting PDF, DOCX, PPTX, TXT, PNG, JPEG, `video/mp4`), `size_bytes <= 26214400` (25 MB), `sha256` (`char(64)`) |
+All MVP schema tables (Phases 1–6) are implemented and verified.
 
 ### Post-MVP (`docs/SDS.pdf` Table 5.3)
 
