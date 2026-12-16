@@ -104,7 +104,10 @@ Validated at startup via `parseEnv()` in `src/config/env.ts`. In `development` a
 | `npm run test:coverage` | Run Vitest with V8 coverage (enforces >= 70% lines/functions/branches/statements) |
 | `npm run db:generate`   | Generate Drizzle SQL migrations from `src/db/schema/index.ts`                     |
 | `npm run db:migrate`    | Apply pending Drizzle migrations to `DATABASE_URL`                                |
+| `npm run db:reset`      | Safely clear all application tables (`src/db/reset.ts`, blocked in production)    |
 | `npm run db:seed`       | Run idempotent Admin seed script (`src/db/seed.ts`)                               |
+| `npm run db:seed:demo`  | Idempotently seed full realistic demo dataset (`src/db/seed-demo.ts`)             |
+| `npm run db:demo:fresh` | Reset database and seed fresh demo data (`db:reset` + `db:seed:demo`)             |
 | `npm run db:studio`     | Launch Drizzle Studio to inspect database tables                                  |
 | `npm run check`         | Full verification gate: `typecheck` + `lint` + `format:check` + `test`            |
 
