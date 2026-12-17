@@ -48,6 +48,15 @@ function extractEmailFromBody(body: unknown): string | null {
   return typeof email === 'string' ? email : null;
 }
 
+function hasRoleField(body: unknown): boolean {
+  return (
+    typeof body === 'object' &&
+    body !== null &&
+    'role' in body &&
+    (body as { role?: unknown }).role !== undefined
+  );
+}
+
 function extractUserIdFromReturned(returned: unknown): string | null {
   if (typeof returned !== 'object' || returned === null || !('user' in returned)) {
     return null;
@@ -125,8 +134,27 @@ export const auth = betterAuth({
       },
     },
   },
+  databaseHooks: {
+    user: {
+      update: {
+        before: async (user) => {
+          if ('role' in user && user.role !== undefined) {
+            throw new APIError('FORBIDDEN', {
+              message: MESSAGES.ROLE_CHANGE_FORBIDDEN,
+            });
+          }
+        },
+      },
+    },
+  },
   hooks: {
     before: createAuthMiddleware(async (ctx) => {
+      if (ctx.path === '/update-user' && hasRoleField(ctx.body)) {
+        throw new APIError('FORBIDDEN', {
+          message: MESSAGES.ROLE_CHANGE_FORBIDDEN,
+        });
+      }
+
       if (ctx.path === '/sign-up/email') {
         const parsed = signUpBodySchema.safeParse(ctx.body);
         if (!parsed.success) {

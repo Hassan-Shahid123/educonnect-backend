@@ -13,6 +13,7 @@ export const MESSAGES = {
   LOGIN_LOCKED_OUT: 'Too many failed login attempts. Please try again in 15 minutes.',
   ACCOUNT_SUSPENDED: 'Your account has been suspended. Please contact an administrator.',
   INVALID_REGISTRATION_ROLE: 'Role must be either student or peer_mentor.',
+  ROLE_CHANGE_FORBIDDEN: 'Role cannot be changed.',
   COMMUNITY_NOT_FOUND: 'Course community not found.',
   COMMUNITY_CODE_CONFLICT: 'A course community with this code already exists.',
   COMMUNITY_ARCHIVED_JOIN: 'Cannot join an archived course community.',

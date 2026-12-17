@@ -91,7 +91,7 @@ All custom EduConnect routes return one of the following shapes:
 
 ### 3.2 Authentication — Better Auth (`src/modules/auth/auth.config.ts`)
 
-Mounted at `/api/v1/auth/*splat`. Email verification (`requireEmailVerification: false`) and password reset emails are **not enabled** in the current MVP.
+Mounted at `/api/v1/auth/*splat`. Email verification (`requireEmailVerification: false`) and password reset emails are **not enabled** in the current MVP. User `role` is immutable via Better Auth endpoints: `POST /api/v1/auth/update-user` and Better Auth `databaseHooks.user.update.before` reject any `role` modification with `403` (`"Role cannot be changed."`).
 
 #### `POST /api/v1/auth/sign-up/email`
 

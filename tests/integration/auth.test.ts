@@ -8,6 +8,8 @@ import { MESSAGES } from '../../src/constants/messages.js';
 import { closeDb, db } from '../../src/db/index.js';
 import { appUser, authSession } from '../../src/db/schema/auth.js';
 import { seedAdmin } from '../../src/db/seed.js';
+import { auth } from '../../src/modules/auth/auth.config.js';
+import { changeUserRole } from '../../src/modules/auth/auth.service.js';
 import {
   signInAndGetCookie as signInWithApp,
   signUpAndGetCookie as signUpWithApp,
@@ -400,6 +402,105 @@ describe('Phase 2: Authentication & Server-Side RBAC Integration', () => {
         .from(authSession)
         .where(eq(authSession.userId, studentId));
       expect(remainingSessions).toHaveLength(0);
+    });
+  });
+
+  describe('Role Escalation Protection (BR-1, NFR-16)', () => {
+    it('blocks role changes via /update-user while allowing non-role profile updates', async () => {
+      const student = await signUpAndGetCookie({
+        name: 'Role Guard Student',
+        email: 'roleguard-student@educonnect.edu',
+        password: 'Password123!',
+        role: 'student',
+      });
+      expect(student.res.status).toBe(200);
+      const studentId = student.res.body.user.id as string;
+
+      const mentor = await signUpAndGetCookie({
+        name: 'Role Guard Mentor',
+        email: 'roleguard-mentor@educonnect.edu',
+        password: 'Password123!',
+        role: 'peer_mentor',
+      });
+      expect(mentor.res.status).toBe(200);
+      const mentorId = mentor.res.body.user.id as string;
+
+      for (const payload of [{ role: 'admin' }, { role: 'peer_mentor' }, { role: null }]) {
+        const res = await request(app)
+          .post('/api/v1/auth/update-user')
+          .set('Cookie', student.cookie)
+          .send(payload);
+        expect(res.status).toBe(403);
+        expect(res.body.message).toBe(MESSAGES.ROLE_CHANGE_FORBIDDEN);
+      }
+
+      const mentorEscalation = await request(app)
+        .post('/api/v1/auth/update-user')
+        .set('Cookie', mentor.cookie)
+        .send({ role: 'admin' });
+      expect(mentorEscalation.status).toBe(403);
+      expect(mentorEscalation.body.message).toBe(MESSAGES.ROLE_CHANGE_FORBIDDEN);
+
+      const studentMe = await request(app).get('/api/v1/users/me').set('Cookie', student.cookie);
+      expect(studentMe.status).toBe(200);
+      expect(studentMe.body.data.role).toBe('student');
+
+      const [studentRow] = await db
+        .select({ role: appUser.role })
+        .from(appUser)
+        .where(eq(appUser.id, studentId));
+      expect(studentRow?.role).toBe('student');
+
+      const [mentorRow] = await db
+        .select({ role: appUser.role })
+        .from(appUser)
+        .where(eq(appUser.id, mentorId));
+      expect(mentorRow?.role).toBe('peer_mentor');
+
+      // Non-role profile updates via /update-user still succeed and preserve role
+      const nameUpdate = await request(app)
+        .post('/api/v1/auth/update-user')
+        .set('Cookie', student.cookie)
+        .send({ name: 'Updated Student' });
+      expect(nameUpdate.status).toBe(200);
+
+      const updatedMe = await request(app).get('/api/v1/users/me').set('Cookie', student.cookie);
+      expect(updatedMe.status).toBe(200);
+      expect(updatedMe.body.data).toMatchObject({
+        name: 'Updated Student',
+        role: 'student',
+      });
+    });
+
+    it('blocks role updates in Better Auth databaseHooks while allowing internal changeUserRole', async () => {
+      const student = await signUpAndGetCookie({
+        name: 'Hook Guard Student',
+        email: 'hookguard@educonnect.edu',
+        password: 'Password123!',
+        role: 'student',
+      });
+      expect(student.res.status).toBe(200);
+      const studentId = student.res.body.user.id as string;
+
+      const ctx = await auth.$context;
+      await expect(ctx.internalAdapter.updateUser(studentId, { role: 'admin' })).rejects.toThrow(
+        MESSAGES.ROLE_CHANGE_FORBIDDEN,
+      );
+
+      const [unchangedRow] = await db
+        .select({ role: appUser.role })
+        .from(appUser)
+        .where(eq(appUser.id, studentId));
+      expect(unchangedRow?.role).toBe('student');
+
+      const promoted = await changeUserRole(studentId, 'peer_mentor');
+      expect(promoted.role).toBe('peer_mentor');
+
+      const [promotedRow] = await db
+        .select({ role: appUser.role })
+        .from(appUser)
+        .where(eq(appUser.id, studentId));
+      expect(promotedRow?.role).toBe('peer_mentor');
     });
   });
 
